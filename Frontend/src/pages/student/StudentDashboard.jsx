@@ -254,26 +254,13 @@ export default function StudentDashboard() {
   const [historyMetric, setHistoryMetric] = useState('cgpa');
 
   // "What-if" Score Simulation State
-  const [simAttendance, setSimAttendance] = useState(88.5);
-  const [simCoding, setSimCoding] = useState(8.2);
-  const [simLms, setSimLms] = useState(89.0);
+  const [simAttendance, setSimAttendance] = useState(0);
+  const [simCoding, setSimCoding] = useState(0);
+  const [simLms, setSimLms] = useState(0);
   const [liveSimulatedScore, setLiveSimulatedScore] = useState(null);
 
-  // Mentor Tasks State with comprehensive realistic seed
-  const [tasks, setTasks] = useState([
-    { id: 93, text: 'Submit System Design Architecture Whitepaper', due: 'Oct 31, 2026 5:00 PM', done: false, mentor: 'Prof. Rajesh Kumar', priority: 'HIGH', category: 'ACADEMIC' },
-    { id: 94, text: 'Complete Cloud Native Microservices Quiz', due: 'Oct 31, 2026 11:59 PM', done: false, mentor: 'Dr. R. Kumar', priority: 'MEDIUM', category: 'SKILL_GAP' },
-    { id: 95, text: 'Review Mock Technical Interview Feedback', due: 'Oct 30, 2026', done: false, mentor: 'Vikram Malhotra', priority: 'HIGH', category: 'PLACEMENT' },
-    { id: 96, text: 'Submit Compiler Design Lab Manual 4', due: 'Oct 29, 2026', done: false, mentor: 'Prof. Rajesh Kumar', priority: 'MEDIUM', category: 'ACADEMIC' },
-    { id: 1, text: 'Complete LeetCode Top 50 DSA practice set', due: 'Oct 15, 2026', done: false, mentor: 'Prof. Rajesh Kumar', priority: 'HIGH', category: 'SKILL_GAP' },
-    { id: 2, text: 'Submit Microservices Architecture case study on LMS', due: 'Oct 22, 2026', done: false, mentor: 'Dr. R. Kumar', priority: 'MEDIUM', category: 'ACADEMIC' },
-    { id: 3, text: 'Attend Corporate Mock Technical Interview Session', due: 'Oct 28, 2026', done: false, mentor: 'Vikram Malhotra', priority: 'HIGH', category: 'PLACEMENT' },
-    { id: 6, text: 'Corporate Mock Technical Interview (DSA & System Design)', due: 'Nov 12, 2026', done: false, mentor: 'Aarush Dev (TPO)', priority: 'HIGH', category: 'PLACEMENT' },
-    { id: 57, text: 'Advanced Competitive Hackathon & Honors Project Track', due: 'Nov 25, 2026', done: false, mentor: 'Prof. Rajesh Kumar', priority: 'LOW', category: 'PROJECT' },
-    { id: 97, text: 'Attend Academic Progress Review with Faculty Mentor', due: 'Oct 10, 2026', done: true, mentor: 'Prof. Rajesh Kumar', priority: 'MEDIUM', category: 'MENTORING' },
-    { id: 98, text: 'Verify University Placement Portal Profile & Resume Upload', due: 'Oct 20, 2026', done: true, mentor: 'Vikram Malhotra', priority: 'HIGH', category: 'PLACEMENT' },
-    { id: 99, text: 'Weekly Peer Study Group on Advanced Distributed Algorithms', due: 'Ongoing', done: false, mentor: 'Prof. Rajesh Kumar', priority: 'LOW', category: 'GENERAL' },
-  ]);
+  // Mentor Tasks State
+  const [tasks, setTasks] = useState([]);
 
   // Tasks Filter State (for dedicated Tasks View)
   const [taskFilterStatus, setTaskFilterStatus] = useState('ALL'); // 'ALL' | 'PENDING' | 'COMPLETED'
@@ -286,7 +273,7 @@ export default function StudentDashboard() {
   const [aiConversation, setAiConversation] = useState([
     {
       sender: 'assistant',
-      text: 'Hello Aarav! I am your AI Student Success Assistant. Based on your current telemetry (CGPA 8.42, Attendance 88.5%, Success Score 85.4), you are in the Tier-1 Placement Readiness tier. How can I assist your preparation today?',
+      text: 'Hello! I am your AI Student Success Assistant. Ask a question below once your student telemetry is loaded.',
       actions: ['Review DSA Roadmap', 'Improve System Design', 'Analyze Placement Odds'],
     },
   ]);
@@ -320,19 +307,17 @@ export default function StudentDashboard() {
 
         if (taskRes.status === 'fulfilled') {
           const rawTasks = Array.isArray(taskRes.value) ? taskRes.value : (taskRes.value?.tasks || []);
-          if (rawTasks.length > 0) {
-            setTasks(
-              rawTasks.map((t) => ({
-                id: t.id,
-                text: t.title,
-                due: t.due_date,
-                done: t.status === 'COMPLETED',
-                mentor: t.assigned_mentor,
-                priority: t.priority || 'MEDIUM',
-                category: t.category || 'GENERAL',
-              }))
-            );
-          }
+          setTasks(
+            rawTasks.map((t) => ({
+              id: t.id,
+              text: t.title,
+              due: t.due_date,
+              done: t.status === 'COMPLETED',
+              mentor: t.assigned_mentor,
+              priority: t.priority || 'MEDIUM',
+              category: t.category || 'GENERAL',
+            }))
+          );
         }
       } catch (err) {
         console.warn('Backend unavailable for student cockpit:', err);
@@ -502,14 +487,7 @@ export default function StudentDashboard() {
   // Prepare chart series from historyData
   const chartData = useMemo(() => {
     if (!historyData) {
-      return [
-        { semester: 'Sem 1', cgpa: 7.6, attendance: 82.0, success_score: 74.5 },
-        { semester: 'Sem 2', cgpa: 7.85, attendance: 84.5, success_score: 77.2 },
-        { semester: 'Sem 3', cgpa: 8.10, attendance: 86.0, success_score: 80.1 },
-        { semester: 'Sem 4', cgpa: 8.22, attendance: 87.2, success_score: 82.4 },
-        { semester: 'Sem 5', cgpa: 8.35, attendance: 88.0, success_score: 84.1 },
-        { semester: 'Sem 6', cgpa: studentData?.cgpa || 8.42, attendance: studentData?.attendance || 88.5, success_score: studentData?.success_score || 85.4 },
-      ];
+      return [];
     }
 
     const sems = [1, 2, 3, 4, 5, 6];
@@ -809,7 +787,7 @@ export default function StudentDashboard() {
                     <Award size={18} style={{ color: '#1E6BFF' }} />
                   </div>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>
-                    {studentData?.success_score || 85.4}
+                    {studentData?.success_score ?? 0}
                     <span style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 500 }}> / 100</span>
                   </div>
                   <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -823,7 +801,7 @@ export default function StudentDashboard() {
                         fontSize: '0.72rem',
                       }}
                     >
-                      {studentData?.score_band || 'EXCELLENT'}
+                      {studentData?.score_band || 'NO DATA'}
                     </span>
                     <span style={{ fontSize: '0.74rem', color: '#64748B' }}>Composite Index</span>
                   </div>
@@ -844,7 +822,7 @@ export default function StudentDashboard() {
                     <GraduationCap size={18} style={{ color: '#10B981' }} />
                   </div>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>
-                    {studentData?.cgpa || 8.42}
+                    {studentData?.cgpa ?? 0}
                     <span style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 500 }}> CGPA</span>
                   </div>
                   <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -861,7 +839,7 @@ export default function StudentDashboard() {
                       {(studentData?.backlogs || 0) === 0 ? '0 Backlogs' : `${studentData?.backlogs} Backlog(s)`}
                     </span>
                     <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
-                      Risk: {studentData?.academic_risk || 'LOW'}
+                      Risk: {studentData?.academic_risk || 'N/A'}
                     </span>
                   </div>
                 </div>
@@ -881,7 +859,7 @@ export default function StudentDashboard() {
                     <Target size={18} style={{ color: '#F59E0B' }} />
                   </div>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>
-                    {studentData?.placement_readiness_pct || 88.5}%
+                    {studentData?.placement_readiness_pct ?? 0}%
                   </div>
                   <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span
@@ -894,10 +872,10 @@ export default function StudentDashboard() {
                         fontSize: '0.72rem',
                       }}
                     >
-                      {studentData?.readiness_tier || 'Tier-1 Ready'}
+                      {studentData?.readiness_tier || 'No Data'}
                     </span>
                     <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
-                      Risk: {studentData?.placement_risk || 'LOW'}
+                      Risk: {studentData?.placement_risk || 'N/A'}
                     </span>
                   </div>
                 </div>
@@ -917,22 +895,22 @@ export default function StudentDashboard() {
                     <TrendingUp size={18} style={{ color: '#8B5CF6' }} />
                   </div>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1 }}>
-                    {studentData?.attendance || 88.5}%
+                    {studentData?.attendance ?? 0}%
                   </div>
                   <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span
                       style={{
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        backgroundColor: (studentData?.attendance || 88.5) >= 75 ? '#ECFDF5' : '#FEF2F2',
-                        color: (studentData?.attendance || 88.5) >= 75 ? '#059669' : '#DC2626',
+                        backgroundColor: !studentData ? '#F1F5F9' : ((studentData?.attendance ?? 0) >= 75 ? '#ECFDF5' : '#FEF2F2'),
+                        color: !studentData ? '#64748B' : ((studentData?.attendance ?? 0) >= 75 ? '#059669' : '#DC2626'),
                         fontWeight: 700,
                         fontSize: '0.72rem',
                       }}
                     >
-                      {(studentData?.attendance || 88.5) >= 75 ? 'Regular Standing' : 'Detention Risk'}
+                      {!studentData ? 'No Telemetry' : ((studentData?.attendance ?? 0) >= 75 ? 'Regular Standing' : 'Detention Risk')}
                     </span>
-                    <span style={{ fontSize: '0.74rem', color: '#64748B' }}>LMS: {studentData?.components?.lms || 89.0}%</span>
+                    <span style={{ fontSize: '0.74rem', color: '#64748B' }}>LMS: {studentData?.components?.lms ?? 0}%</span>
                   </div>
                 </div>
               </div>

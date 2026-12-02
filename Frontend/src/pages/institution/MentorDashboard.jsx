@@ -86,8 +86,8 @@ export default function MentorDashboard() {
     medium_risk_count: 0,
     low_risk_count: 0,
     with_backlogs_count: 0,
-    avg_cgpa: 7.0,
-    avg_attendance: 75.0,
+    avg_cgpa: 0,
+    avg_attendance: 0,
     avg_success_score: 65.0,
     distribution: DEFAULT_DISTRIBUTION,
   });
@@ -215,16 +215,16 @@ export default function MentorDashboard() {
             setTotalPages(1);
             setIsLiveApi(true);
           } else {
-            setMentees(MOCK_STUDENTS.slice(0, 3));
-            setTotalMentees(3);
+            setMentees([]);
+            setTotalMentees(0);
             setTotalPages(1);
           }
         }
       } catch (err) {
-        console.warn('Backend unavailable, using fallback data:', err);
+        console.warn('Backend unavailable for mentees:', err);
         if (isMounted) {
-          setMentees((prev) => (prev.length > 0 ? prev : MOCK_STUDENTS.slice(0, 3)));
-          setTotalMentees(3);
+          setMentees([]);
+          setTotalMentees(0);
           setTotalPages(1);
         }
       } finally {

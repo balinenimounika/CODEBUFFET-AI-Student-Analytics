@@ -110,42 +110,42 @@ export default function CampusDashboard() {
   const [pageSize, setPageSize] = useState(25);
   const [sortBy, setSortBy] = useState('success_score');
   const [sortOrder, setSortOrder] = useState('desc');
-  const [totalRecords, setTotalRecords] = useState(50008);
-  const [totalPages, setTotalPages] = useState(2001);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [rosterCounts, setRosterCounts] = useState({
-    verified_profiles: 8,
-    anonymous_cohort: 50000,
-    total_records: 50008,
+    verified_profiles: 0,
+    anonymous_cohort: 0,
+    total_records: 0,
   });
 
-  // Digital Twin Telemetry State (Complete 50,008 Student Records & Database Aggregations)
+  // Digital Twin Telemetry State
   const [digitalTwinStudents, setDigitalTwinStudents] = useState([]);
   const [digitalTwinAggregations, setDigitalTwinAggregations] = useState(null);
   const [isLoadingDigitalTwin, setIsLoadingDigitalTwin] = useState(false);
 
   // Live Backend Data States
   const [summaryData, setSummaryData] = useState({
-    total_students: 50008,
-    verified_students_count: 8,
-    cohort_records_count: 50000,
-    total_accessible_records: 50008,
-    avg_success_score: 72.6,
-    cohort_avg_success_score: 67.8,
-    at_risk_count: 2,
-    at_risk_pct: 25.0,
-    placement_readiness_pct: 50.0,
-    placement_ready_count: 4,
-    attendance_shortage_count: 1,
-    active_mentors_count: 3,
-    open_interventions_count: 9,
+    total_students: 0,
+    verified_students_count: 0,
+    cohort_records_count: 0,
+    total_accessible_records: 0,
+    avg_success_score: 0,
+    cohort_avg_success_score: 0,
+    at_risk_count: 0,
+    at_risk_pct: 0,
+    placement_readiness_pct: 0,
+    placement_ready_count: 0,
+    attendance_shortage_count: 0,
+    active_mentors_count: 0,
+    open_interventions_count: 0,
     reconciliation: {
-      verified_profiles: 8,
-      anonymous_cohort: 50000,
-      total_database_records: 50008,
+      verified_profiles: 0,
+      anonymous_cohort: 0,
+      total_database_records: 0,
     },
     data_source: 'CODEBUFFET Multi-Tier Telemetry Engine',
   });
-  const [departmentData, setDepartmentData] = useState(DEPARTMENT_SCORES);
+  const [departmentData, setDepartmentData] = useState([]);
   const [cohortStudents, setCohortStudents] = useState([]);
   const [mentorsList, setMentorsList] = useState([]);
   const [modelStatus, setModelStatus] = useState(null);
@@ -175,15 +175,15 @@ export default function CampusDashboard() {
   const [simLmsBoost, setSimLmsBoost] = useState(15.0);
   const [simMentorCapacity, setSimMentorCapacity] = useState(40);
   const [simResults, setSimResults] = useState({
-    total_analyzed: 1000,
-    students_rescued_count: 58,
-    baseline_high_academic_risk: 184,
-    projected_high_academic_risk: 132,
-    baseline_high_placement_risk: 220,
-    projected_high_placement_risk: 156,
-    score_improvement: 4.8,
-    readiness_improvement_pct: 12.4,
-    roi_summary: 'Simulated intervention rescues 58 high-risk students, elevating placement readiness by +12.4%.',
+    total_analyzed: 0,
+    students_rescued_count: 0,
+    baseline_high_academic_risk: 0,
+    projected_high_academic_risk: 0,
+    baseline_high_placement_risk: 0,
+    projected_high_placement_risk: 0,
+    score_improvement: 0,
+    readiness_improvement_pct: 0,
+    roi_summary: 'No student records available for simulation.',
   });
   const [isSimulating, setIsSimulating] = useState(false);
 
@@ -431,13 +431,14 @@ export default function CampusDashboard() {
         if (isMounted) {
           if (res && res.items) {
             setCohortStudents(res.items);
-            setTotalRecords(res.total || res.items.length);
-            setTotalPages(res.total_pages || Math.ceil((res.total || res.items.length) / pageSize) || 1);
+            const nextTotal = res.total ?? res.items.length;
+            setTotalRecords(nextTotal);
+            setTotalPages(res.total_pages || Math.ceil(nextTotal / pageSize) || 1);
             if (res.counts) {
               setRosterCounts({
-                verified_profiles: res.counts.verified_profiles ?? 8,
-                anonymous_cohort: res.counts.anonymous_cohort ?? 50000,
-                total_records: res.counts.database_total || res.counts.total_records || (res.total || 50008),
+                verified_profiles: res.counts.verified_profiles ?? 0,
+                anonymous_cohort: res.counts.anonymous_cohort ?? 0,
+                total_records: res.counts.database_total ?? res.counts.total_records ?? nextTotal,
               });
             }
           } else if (Array.isArray(res)) {
@@ -447,15 +448,13 @@ export default function CampusDashboard() {
           }
         }
       } catch (err) {
-        console.warn('Failed to fetch students from API, using fallback:', err);
-        setCohortStudents(MOCK_STUDENTS);
-        setTotalRecords(MOCK_STUDENTS.length);
-        const verified = MOCK_STUDENTS.filter((s) => s.recordType === 'verified_profile').length;
-        const benchmark = MOCK_STUDENTS.filter((s) => s.recordType !== 'verified_profile').length;
+        console.warn('Failed to fetch students from API:', err);
+        setCohortStudents([]);
+        setTotalRecords(0);
         setRosterCounts({
-          verified_profiles: verified,
-          anonymous_cohort: benchmark,
-          total_records: MOCK_STUDENTS.length,
+          verified_profiles: 0,
+          anonymous_cohort: 0,
+          total_records: 0,
         });
       } finally {
         if (isMounted) setIsLoadingStudents(false);
@@ -824,43 +823,6 @@ export default function CampusDashboard() {
                 <span>Executive Command</span>
               </button>
 
-              <button
-                onClick={() => setActiveNav('Approvals')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '9px 12px',
-                  borderRadius: '10px',
-                  backgroundColor: activeNav === 'Approvals' ? (isDarkMode ? '#1E293B' : '#EFF6FF') : 'transparent',
-                  color: activeNav === 'Approvals' ? '#1E6BFF' : (isDarkMode ? '#94A3B8' : '#64748B'),
-                  fontWeight: 700,
-                  fontSize: '0.86rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  width: '100%',
-                  textAlign: 'left',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <ShieldCheck size={18} />
-                  <span>Account Approvals</span>
-                </div>
-                {approvalsCounts.total_pending > 0 && (
-                  <span
-                    style={{
-                      backgroundColor: '#EF4444',
-                      color: '#FFFFFF',
-                      fontSize: '0.70rem',
-                      fontWeight: 800,
-                      padding: '2px 7px',
-                      borderRadius: '12px',
-                    }}
-                  >
-                    {approvalsCounts.total_pending}
-                  </span>
-                )}
-              </button>
             </nav>
 
             {/* Quick Navigation Anchor Links */}
@@ -891,45 +853,6 @@ export default function CampusDashboard() {
                 </a>
               </div>
             </div>
-          </div>
-
-          {/* Sidebar Footer: Evaluator Walkthrough Action */}
-          <div
-            style={{
-              padding: '1rem',
-              borderRadius: '12px',
-              backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
-              border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-              <Sparkles size={16} style={{ color: '#F59E0B' }} />
-              <strong style={{ fontSize: '0.80rem' }}>KPMG Evaluator Demo</strong>
-            </div>
-            <p style={{ fontSize: '0.72rem', color: '#64748B', margin: 0, marginBottom: '8px', lineHeight: 1.4 }}>
-              Demonstrate 5-step interactive at-risk recovery with verifiable ML impact.
-            </p>
-            <button
-              onClick={() => {
-                setWalkthroughActive(true);
-                setWalkthroughStep(1);
-                const el = document.getElementById('walkthrough-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-              style={{
-                width: '100%',
-                padding: '6px 10px',
-                borderRadius: '6px',
-                backgroundColor: '#1E6BFF',
-                color: '#FFFFFF',
-                border: 'none',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Launch Walkthrough →
-            </button>
           </div>
         </aside>
 
@@ -988,7 +911,7 @@ export default function CampusDashboard() {
                     color: recordTypeFilter === 'all' ? '#FFFFFF' : '#64748B',
                   }}
                 >
-                  All Students ({(rosterCounts.total_records || 50008).toLocaleString()})
+                  All Students ({(rosterCounts.total_records ?? 0).toLocaleString()})
                 </button>
                 <button
                   onClick={() => { setRecordTypeFilter('verified_profile'); setCurrentPage(1); }}
@@ -1003,7 +926,7 @@ export default function CampusDashboard() {
                     color: recordTypeFilter === 'verified_profile' ? '#FFFFFF' : '#64748B',
                   }}
                 >
-                  Verified Profiles ({(rosterCounts.verified_profiles || 8).toLocaleString()})
+                  Verified Profiles ({(rosterCounts.verified_profiles ?? 0).toLocaleString()})
                 </button>
                 <button
                   onClick={() => { setRecordTypeFilter('anonymous_cohort'); setCurrentPage(1); }}
@@ -1018,7 +941,7 @@ export default function CampusDashboard() {
                     color: recordTypeFilter === 'anonymous_cohort' ? '#FFFFFF' : '#64748B',
                   }}
                 >
-                  Benchmark Cohort ({(rosterCounts.anonymous_cohort || 50000).toLocaleString()})
+                  Benchmark Cohort ({(rosterCounts.anonymous_cohort ?? 0).toLocaleString()})
                 </button>
               </div>
             </div>
@@ -1643,56 +1566,9 @@ export default function CampusDashboard() {
               }}
             >
               <div>
-                <div style={{ fontSize: '0.74rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#38BDF8', marginBottom: '6px' }}>
-                  CENTRAL DECISION-INTELLIGENCE COMMAND
-                </div>
-                <h1 style={{ fontSize: '2.0rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.15, marginBottom: '6px', letterSpacing: '-0.02em' }}>
+                <h1 style={{ fontSize: '2.0rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.15, margin: 0, letterSpacing: '-0.02em' }}>
                   Institutional Student Success Platform
                 </h1>
-                <p style={{ color: 'rgba(255, 255, 255, 0.85)', fontSize: '0.90rem', margin: 0, maxWidth: '580px' }}>
-                  Decoupled academic and placement risk monitoring powered by LightGBM and deterministic multi-factor policy engines across 50,008 total accessible records.
-                </p>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.10)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(255, 255, 255, 0.20)',
-                  borderRadius: '16px',
-                  padding: '1.15rem 1.4rem',
-                  maxWidth: '340px',
-                  color: '#FFFFFF',
-                }}
-              >
-                <div style={{ fontSize: '0.74rem', color: '#38BDF8', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '4px' }}>
-                  DATA RECONCILIATION AUDIT
-                </div>
-                <div style={{ fontSize: '0.84rem', lineHeight: 1.45, fontWeight: 500 }}>
-                  <strong>8 Verified Profiles</strong> (Registrar B.Tech Cohort) + <strong>50,000 Benchmark Records</strong> (kaggle.csv). Zero synthetic duplication.
-                </div>
-              </div>
-            </div>
-
-            {/* MANDATORY PROVENANCE BANNER */}
-            <div
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF',
-                border: `1px solid ${isDarkMode ? '#334155' : '#BFDBFE'}`,
-                borderRadius: '12px',
-                padding: '1rem 1.25rem',
-                marginBottom: '1.75rem',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-              }}
-            >
-              <HelpCircle size={20} style={{ color: '#1E6BFF', flexShrink: 0, marginTop: '2px' }} />
-              <div style={{ fontSize: '0.82rem', color: isDarkMode ? '#E2E8F0' : '#1E3A8A', lineHeight: 1.5 }}>
-                <strong>Data Architecture Disclosure:</strong> CODEBUFFET explicitly separates identifiable enrolled student accounts from anonymous cohort benchmark data.
-                The <strong>8 verified profiles</strong> belong to registered university students with full 100% telemetry completeness and direct mentor assignments.
-                The <strong>50,000 Kaggle benchmark records</strong> provide institutional normative distributions for early warning ML modeling without fabricating synthetic student identities.
-                Additionally, <strong>~12,424 records</strong> (8,000 placement training records + 4,424 UCI dropout benchmark records) discovered in the local research cache were verified as independent research artifacts.
               </div>
             </div>
 
@@ -1719,7 +1595,7 @@ export default function CampusDashboard() {
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Total Records (Database)</div>
                     <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px' }}>
-                      {summaryData.total_students ? summaryData.total_students.toLocaleString() : '50,008'}
+                      {(summaryData.total_students ?? 0).toLocaleString()}
                     </div>
                   </div>
                   <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
@@ -1727,7 +1603,7 @@ export default function CampusDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: '6px' }}>
-                  {cohortStudents.length || 50} Displayed Cohort · {summaryData.total_students ? summaryData.total_students.toLocaleString() : '50,008'} Total in DB
+                  {cohortStudents.length} Displayed Cohort · {(summaryData.total_students ?? 0).toLocaleString()} Total in DB
                 </div>
               </div>
 
@@ -1745,7 +1621,7 @@ export default function CampusDashboard() {
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Avg. Success Score</div>
                     <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#10B981' }}>
-                      {summaryData.avg_success_score || 72.6}%
+                      {summaryData.avg_success_score ?? 0}%
                     </div>
                   </div>
                   <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#ECFDF5', color: '#10B981' }}>
@@ -1771,7 +1647,7 @@ export default function CampusDashboard() {
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Placement Ready</div>
                     <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#1E6BFF' }}>
-                      {summaryData.cohort_placement_readiness_pct || 77.8}%
+                      {summaryData.cohort_placement_readiness_pct ?? 0}%
                     </div>
                   </div>
                   <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
@@ -1779,7 +1655,7 @@ export default function CampusDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: '6px' }}>
-                  ▲ +6.8% MoM Conversion
+                  {(summaryData.total_students ?? 0) > 0 ? '▲ +6.8% MoM Conversion' : 'No cohort records'}
                 </div>
               </div>
 
@@ -1797,7 +1673,7 @@ export default function CampusDashboard() {
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>At-Risk Population</div>
                     <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#EF4444' }}>
-                      {summaryData.at_risk_count ?? 2} Students
+                      {summaryData.at_risk_count ?? 0} Students
                     </div>
                   </div>
                   <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FEF2F2', color: '#EF4444' }}>
@@ -1805,7 +1681,7 @@ export default function CampusDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#DC2626', fontWeight: 600, marginTop: '6px' }}>
-                  {summaryData.at_risk_pct || 25.0}% of Enrolled Cohort
+                  {summaryData.at_risk_pct ?? 0}% of Enrolled Cohort
                 </div>
               </div>
 
@@ -1823,7 +1699,7 @@ export default function CampusDashboard() {
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Attendance Shortage</div>
                     <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#F59E0B' }}>
-                      {summaryData.attendance_shortage_count ?? 1}
+                      {summaryData.attendance_shortage_count ?? 0}
                     </div>
                   </div>
                   <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FFFBEB', color: '#F59E0B' }}>
@@ -1849,7 +1725,7 @@ export default function CampusDashboard() {
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Faculty Mentors</div>
                     <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#8B5CF6' }}>
-                      {summaryData.active_mentors_count || 3} Mentors
+                      {summaryData.active_mentors_count ?? 0} Mentors
                     </div>
                   </div>
                   <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FAF5FF', color: '#8B5CF6' }}>
@@ -1857,7 +1733,7 @@ export default function CampusDashboard() {
                   </div>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
-                  {summaryData.open_interventions_count || 9} Active Action Items
+                  {summaryData.open_interventions_count ?? 0} Active Action Items
                 </div>
               </div>
             </div>
@@ -1948,7 +1824,7 @@ export default function CampusDashboard() {
               <StudentDigitalTwin
                 students={digitalTwinStudents.length > 0 ? digitalTwinStudents : cohortStudents}
                 aggregations={digitalTwinAggregations}
-                totalDatabaseRecords={summaryData.total_students || 50008}
+                totalDatabaseRecords={summaryData.total_students ?? 0}
                 isLoading={isLoadingDigitalTwin}
                 mode={digitalTwinMode}
                 onModeChange={setDigitalTwinMode}
@@ -2436,7 +2312,7 @@ export default function CampusDashboard() {
                     Student Directory & Analytics Roster
                   </h2>
                   <span style={{ fontSize: '0.80rem', color: '#64748B' }}>
-                    Displaying {((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()} of {totalRecords.toLocaleString()} Student Records · Page {currentPage} of {totalPages.toLocaleString()} · {summaryData.total_students ? summaryData.total_students.toLocaleString() : '50,008'} Total in Database
+                    Displaying {totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()} of {totalRecords.toLocaleString()} Student Records · Page {currentPage} of {totalPages.toLocaleString()} · {(summaryData.total_students ?? 0).toLocaleString()} Total in Database
                   </span>
                 </div>
 
@@ -2798,11 +2674,11 @@ export default function CampusDashboard() {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span>
-                    Showing <strong>{((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()}</strong> of <strong>{totalRecords.toLocaleString()}</strong> students
+                    Showing <strong>{totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()}</strong> of <strong>{totalRecords.toLocaleString()}</strong> students
                   </span>
                   <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>•</span>
                   <span style={{ fontSize: '0.74rem' }}>
-                    {rosterCounts.verified_profiles || 8} verified profiles · {(rosterCounts.anonymous_cohort || 50000).toLocaleString()} benchmark records
+                    {rosterCounts.verified_profiles ?? 0} verified profiles · {(rosterCounts.anonymous_cohort ?? 0).toLocaleString()} benchmark records
                   </span>
                 </div>
 

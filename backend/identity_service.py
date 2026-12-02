@@ -14,7 +14,6 @@ Guarantees:
 import os
 import re
 import math
-import sqlite3
 from typing import Optional, Dict, Tuple, List
 
 # 560 Realistic Indian First Names (Gender-balanced, regional diversity)
@@ -373,19 +372,14 @@ def get_deterministic_avatar_url(roll_no: str, existing_avatar: Optional[str] = 
 
 def update_database_student_identities(db_path: str = None) -> Tuple[int, int]:
     """
-    Synchronizes the SQLite database: assigns unique, realistic names and
+    Synchronizes the Neon PostgreSQL database: assigns unique, realistic names and
     distinct deterministic avatar URLs to all benchmark records.
     Strictly preserves academic scores, backlogs, attendance, risk bands, and verified profiles.
     Returns (names_updated, avatars_updated).
     """
-    if db_path is None:
-        db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend", "codebuffet.db")
+    from backend.database import get_db_connection
 
-    if not os.path.exists(db_path):
-        return (0, 0)
-
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
+    conn = get_db_connection()
     cursor = conn.cursor()
 
     cursor.execute("SELECT roll_no, full_name, record_type, avatar_url FROM students")
@@ -420,7 +414,7 @@ def update_database_student_identities(db_path: str = None) -> Tuple[int, int]:
             updates.append((new_name, new_avatar, roll))
 
     if updates:
-        cursor.executemany("UPDATE students SET full_name = ?, avatar_url = ? WHERE roll_no = ?", updates)
+        cursor.executemany("UPDATE students SET full_name = %s, avatar_url = %s WHERE roll_no = %s", updates)
         conn.commit()
 
     conn.close()

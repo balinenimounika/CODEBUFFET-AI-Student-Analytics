@@ -116,25 +116,25 @@ export default function PlacementDashboard() {
 
   // Authoritative Database Metrics
   const [metrics, setMetrics] = useState({
-    total_registered_students: 50008,
-    verified_students: 8,
-    placement_eligible_students: 7766,
-    placement_ready_students: 42403,
-    actually_placed_students: 1,
-    active_corporate_drives: 20,
-    highest_package_lpa: 52.0,
-    average_package_lpa: 19.8,
+    total_registered_students: 0,
+    verified_students: 0,
+    placement_eligible_students: 0,
+    placement_ready_students: 0,
+    actually_placed_students: 0,
+    active_corporate_drives: 0,
+    highest_package_lpa: 0,
+    average_package_lpa: 0,
   });
 
   // Top Performing Preview Candidates (for Hub preview only)
   const [previewCandidates, setPreviewCandidates] = useState([]);
 
-  // 50,008 Candidate Roster States (Server-Side Paginated)
+  // Candidate Roster States (Server-Side Paginated)
   const [rosterData, setRosterData] = useState({
-    total: 50008,
+    total: 0,
     page: 1,
     limit: 50,
-    total_pages: 1001,
+    total_pages: 1,
     candidates: [],
   });
   const [rosterLoading, setRosterLoading] = useState(false);
@@ -326,7 +326,7 @@ export default function PlacementDashboard() {
       if (topRes.status === 'fulfilled' && topRes.value?.candidates) {
         setPreviewCandidates(topRes.value.candidates);
       } else {
-        setPreviewCandidates(MOCK_STUDENTS.slice(0, 8));
+        setPreviewCandidates([]);
       }
       if (jobsRes.status === 'fulfilled' && Array.isArray(jobsRes.value)) {
         setJobsData(jobsRes.value);

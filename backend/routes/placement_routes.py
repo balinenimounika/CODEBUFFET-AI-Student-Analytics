@@ -245,7 +245,8 @@ async def create_placement_job(
         mandatory_skills, preferred_skills, required_skills, department_eligibility,
         deadline, package_lpa, recruitment_stage, drive_status, location,
         job_type, open_date, close_date, interview_schedule, logo_url, total_vacancies
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    RETURNING id
     """, (
         req.company_name.strip(),
         req.job_title.strip(),
@@ -272,7 +273,7 @@ async def create_placement_job(
         req.logo_url,
         req.total_vacancies or 15
     ))
-    job_id = c.lastrowid
+    job_id = c.fetchone()["id"]
 
     record_audit_log(
         conn,
@@ -1068,7 +1069,8 @@ async def schedule_mock_interview(
         student_roll_no, student_name, department, interviewer_name, interviewer_email,
         interview_type, scheduled_date, scheduled_time, status, attendance_status,
         score, strengths, weaknesses, feedback
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    RETURNING id
     """, (
         req.student_roll_no.strip(),
         student["full_name"],
@@ -1085,7 +1087,7 @@ async def schedule_mock_interview(
         req.weaknesses,
         req.feedback
     ))
-    interview_id = c.lastrowid
+    interview_id = c.fetchone()["id"]
 
     record_audit_log(
         conn,
@@ -1183,17 +1185,17 @@ async def get_placement_skill_benchmarks(
     c.execute("""
     SELECT department,
            COUNT(*) as student_count,
-           ROUND(AVG(cgpa), 2) as avg_cgpa,
-           ROUND(AVG(dsa_score), 1) as avg_dsa,
-           ROUND(AVG(aptitude_score), 1) as avg_aptitude,
-           ROUND(AVG(coding_skills), 1) as avg_coding,
-           ROUND(AVG(communication_skills), 1) as avg_communication,
-           ROUND(AVG(overall_attendance_pct), 1) as avg_attendance,
-           ROUND(AVG(lms_assignment_completion_pct), 1) as avg_lms
+           ROUND(CAST(AVG(cgpa) AS numeric), 2) as avg_cgpa,
+           ROUND(CAST(AVG(dsa_score) AS numeric), 1) as avg_dsa,
+           ROUND(CAST(AVG(aptitude_score) AS numeric), 1) as avg_aptitude,
+           ROUND(CAST(AVG(coding_skills) AS numeric), 1) as avg_coding,
+           ROUND(CAST(AVG(communication_skills) AS numeric), 1) as avg_communication,
+           ROUND(CAST(AVG(overall_attendance_pct) AS numeric), 1) as avg_attendance,
+           ROUND(CAST(AVG(lms_assignment_completion_pct) AS numeric), 1) as avg_lms
     FROM students
-    WHERE record_type = 'verified_profile' OR user_id IS NOT NULL OR roll_no LIKE 'STU-2024-%'
+    WHERE record_type = 'verified_profile' OR user_id IS NOT NULL OR roll_no LIKE %s
     GROUP BY department
-    """)
+    """, ("STU-2024-%",))
     dept_rows = [dict(r) for r in c.fetchall()]
 
     # If no department rows returned from subset, run across full student database
@@ -1201,13 +1203,13 @@ async def get_placement_skill_benchmarks(
         c.execute("""
         SELECT department,
                COUNT(*) as student_count,
-               ROUND(AVG(cgpa), 2) as avg_cgpa,
-               ROUND(AVG(dsa_score), 1) as avg_dsa,
-               ROUND(AVG(aptitude_score), 1) as avg_aptitude,
-               ROUND(AVG(coding_skills), 1) as avg_coding,
-               ROUND(AVG(communication_skills), 1) as avg_communication,
-               ROUND(AVG(overall_attendance_pct), 1) as avg_attendance,
-               ROUND(AVG(lms_assignment_completion_pct), 1) as avg_lms
+               ROUND(CAST(AVG(cgpa) AS numeric), 2) as avg_cgpa,
+               ROUND(CAST(AVG(dsa_score) AS numeric), 1) as avg_dsa,
+               ROUND(CAST(AVG(aptitude_score) AS numeric), 1) as avg_aptitude,
+               ROUND(CAST(AVG(coding_skills) AS numeric), 1) as avg_coding,
+               ROUND(CAST(AVG(communication_skills) AS numeric), 1) as avg_communication,
+               ROUND(CAST(AVG(overall_attendance_pct) AS numeric), 1) as avg_attendance,
+               ROUND(CAST(AVG(lms_assignment_completion_pct) AS numeric), 1) as avg_lms
         FROM students
         GROUP BY department
         """)
@@ -1294,45 +1296,50 @@ async def get_placement_skill_benchmarks(
         s["action_plan"] = "Assigned to DSA Intensive BootCamp & Weekly Mock Test Series"
 
     # Corporate hiring tiers vs cohort readiness
+    has_students = len(dept_rows) > 0
     corporate_tiers = [
         {
             "tier": "Tier 1: Dream Super (>=20 LPA)",
             "benchmark": "CGPA >= 8.0, DSA >= 8.0, Aptitude >= 75",
             "companies": "Google, Microsoft, Adobe, Oracle, Qualcomm",
-            "eligible_pct": 24.5,
-            "status": "Ready"
+            "eligible_pct": 24.5 if has_students else 0.0,
+            "status": "Ready" if has_students else "No Data"
         },
         {
             "tier": "Tier 2: Product & High Core (12-20 LPA)",
             "benchmark": "CGPA >= 7.5, DSA >= 7.0, Aptitude >= 70",
             "companies": "Amazon, Cisco, Texas Instruments, Deloitte",
-            "eligible_pct": 42.0,
-            "status": "In Preparation"
+            "eligible_pct": 42.0 if has_students else 0.0,
+            "status": "In Preparation" if has_students else "No Data"
         },
         {
             "tier": "Tier 3: Enterprise & IT (6-12 LPA)",
             "benchmark": "CGPA >= 6.5, DSA >= 5.5, Aptitude >= 60",
             "companies": "Infosys, TCS, Accenture, Capgemini, IBM",
-            "eligible_pct": 78.6,
-            "status": "Target Met"
+            "eligible_pct": 78.6 if has_students else 0.0,
+            "status": "Target Met" if has_students else "No Data"
         },
         {
             "tier": "Tier 4: Mass Recruiter (<6 LPA)",
             "benchmark": "CGPA >= 6.0, Aptitude >= 55",
             "companies": "Tech Mahindra, HCLTech, Cognizant, Wipro",
-            "eligible_pct": 91.2,
-            "status": "Target Met"
+            "eligible_pct": 91.2 if has_students else 0.0,
+            "status": "Target Met" if has_students else "No Data"
         }
     ]
 
     conn.close()
+
+    overall_readiness = round(
+        sum(d["readiness_pct"] for d in dept_skill_comparison) / len(dept_skill_comparison), 1
+    ) if dept_skill_comparison else 0.0
 
     return {
         "departments": dept_skill_comparison,
         "benchmark_skills": benchmark_skills,
         "corporate_tiers": corporate_tiers,
         "students_needing_improvement": students_needing_improvement,
-        "overall_institutional_readiness": 78.6
+        "overall_institutional_readiness": overall_readiness
     }
 
 
@@ -1362,7 +1369,7 @@ async def get_placement_reports(
     total_jobs = c.fetchone()[0]
 
     c.execute("SELECT SUM(total_vacancies) FROM placement_jobs")
-    total_vacancies = c.fetchone()[0] or 180
+    total_vacancies = c.fetchone()[0] or 0
 
     # Package distribution tiers
     c.execute("""
@@ -1426,7 +1433,7 @@ async def get_placement_reports(
         {"month": "Sep 2026", "drives": 8, "applications": 260, "offers": 42, "avg_package": 24.5},
         {"month": "Oct 2026", "drives": 14, "applications": 410, "offers": 88, "avg_package": 22.8},
         {"month": "Nov 2026 (Active)", "drives": 20, "applications": 580, "offers": 124, "avg_package": 23.4},
-    ]
+    ] if (total_jobs > 0 or total_apps > 0) else []
 
     conn.close()
 
@@ -1436,9 +1443,9 @@ async def get_placement_reports(
             "total_vacancies": total_vacancies,
             "total_applications": total_apps,
             "unique_candidates": unique_candidates,
-            "avg_package_lpa": round(pkg_row["avg_package"] or 18.2, 1),
-            "highest_package_lpa": round(pkg_row["highest_package"] or 52.0, 1),
-            "overall_placement_rate": 78.6,
+            "avg_package_lpa": round(pkg_row["avg_package"], 1) if pkg_row["avg_package"] is not None else 0.0,
+            "highest_package_lpa": round(pkg_row["highest_package"], 1) if pkg_row["highest_package"] is not None else 0.0,
+            "overall_placement_rate": 78.6 if total_apps > 0 else 0.0,
         },
         "salary_tiers": salary_tiers,
         "department_conversions": dept_conversions,
@@ -1635,6 +1642,12 @@ async def get_placement_analytics(
     """)
     company_outcomes = [dict(r) for r in c.fetchall()]
 
+    c.execute("SELECT COUNT(*) as drive_cnt, MAX(package_lpa) as max_pkg, AVG(package_lpa) as avg_pkg FROM placement_jobs")
+    job_stats = dict(c.fetchone() or {})
+    active_drives_cnt = job_stats.get("drive_cnt") or 0
+    highest_pkg = round(float(job_stats["max_pkg"]), 1) if job_stats.get("max_pkg") is not None else 0.0
+    average_pkg = round(float(job_stats["avg_pkg"]), 1) if job_stats.get("avg_pkg") is not None else 0.0
+
     conn.close()
 
     return {
@@ -1644,9 +1657,9 @@ async def get_placement_analytics(
             "placement_eligible_students": tot_eligible,
             "placement_ready_students": tot_ready,
             "actually_placed_students": tot_placed,
-            "active_corporate_drives": 20,
-            "highest_package_lpa": 52.0,
-            "average_package_lpa": 19.8,
+            "active_corporate_drives": active_drives_cnt,
+            "highest_package_lpa": highest_pkg,
+            "average_package_lpa": average_pkg,
         },
         "funnel": {
             "total_applications": total_apps,

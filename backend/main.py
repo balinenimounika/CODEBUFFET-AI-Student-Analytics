@@ -6,10 +6,10 @@ Student Success Intelligence Platform Backend Service
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.database import init_db, seed_initial_data
+from backend.database import check_db_connection, engine, init_db, seed_initial_data
 from backend.routes.auth_routes import router as auth_router
 from backend.routes.institution_routes import router as institution_router
 from backend.routes.student_routes import router as student_router
@@ -20,7 +20,10 @@ from backend.routes.placement_routes import router as placement_router
 async def lifespan(app: FastAPI):
     init_db()
     seed_initial_data()
-    yield
+    try:
+        yield
+    finally:
+        engine.dispose()
 
 
 app = FastAPI(
@@ -93,13 +96,34 @@ app.include_router(placement_router)
 
 @app.get("/api/health")
 async def health_check():
+    db_status = "Neon PostgreSQL Operational"
+    db_connected = False
+    try:
+        info = check_db_connection()
+        db_connected = bool(info.get("connected"))
+    except Exception:
+        db_status = "Neon PostgreSQL Unavailable"
     return {
-        "status": "healthy",
+        "status": "healthy" if db_connected else "degraded",
         "platform": "CODEBUFFET Student Success Intelligence Platform",
         "version": "2.0.0",
         "engine": "FastAPI + LightGBM ML Pipeline",
-        "database": "SQLite Operational",
+        "database": db_status,
+        "database_connected": db_connected,
     }
+
+
+@app.get("/api/health/db")
+async def database_health_check():
+    """Verifies live Neon PostgreSQL connectivity without exposing credentials."""
+    try:
+        info = check_db_connection()
+        return {"status": "ok", **info}
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database connectivity check failed: {type(exc).__name__}",
+        )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,62 @@
+{
+  "migrated_at_utc": "2026-12-01T14:32:50.481525+00:00",
+  "source_sqlite_path": "backend\\codebuffet.db",
+  "backup_sqlite_path": "backend\\codebuffet.db.pre_neon_backup",
+  "target_engine": "Neon Serverless PostgreSQL",
+  "tables_migrated": [
+    "users",
+    "students",
+    "interventions",
+    "student_history",
+    "placement_jobs",
+    "placement_applications",
+    "pipeline_stage_history",
+    "mock_interviews",
+    "placement_settings",
+    "audit_logs"
+  ],
+  "source_row_counts": {
+    "users": 9,
+    "students": 0,
+    "interventions": 0,
+    "student_history": 0,
+    "placement_jobs": 0,
+    "placement_applications": 0,
+    "pipeline_stage_history": 0,
+    "mock_interviews": 0,
+    "placement_settings": 1,
+    "audit_logs": 0
+  },
+  "destination_row_counts": {
+    "users": 9,
+    "students": 0,
+    "interventions": 0,
+    "student_history": 0,
+    "placement_jobs": 0,
+    "placement_applications": 0,
+    "pipeline_stage_history": 0,
+    "mock_interviews": 0,
+    "placement_settings": 1,
+    "audit_logs": 0
+  },
+  "successfully_migrated_records": 0,
+  "already_present_or_skipped_duplicates": 10,
+  "failed_records_count": 0,
+  "failed_records": [],
+  "validation_results": {
+    "row_count_parity": {
+      "passed": true,
+      "mismatches": []
+    },
+    "foreign_key_integrity": {
+      "passed": true,
+      "orphan_counts": {
+        "students_user_id_fk": 0,
+        "student_history_roll_fk": 0,
+        "placement_applications_job_fk": 0,
+        "pipeline_history_app_fk": 0
+      }
+    }
+  },
+  "overall_status": "SUCCESS"
+}

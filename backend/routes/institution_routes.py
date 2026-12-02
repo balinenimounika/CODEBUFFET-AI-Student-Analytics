@@ -146,15 +146,14 @@ async def get_institution_summary(
     """)
     type_rows = {r["record_type"]: dict(r) for r in c.fetchall()}
 
-    verified_data = type_rows.get("verified_profile", {
-        "cnt": 8, "avg_score": 72.6, "at_risk_cnt": 2, "plac_ready_cnt": 4, "att_shortage_cnt": 1
-    })
-    cohort_data = type_rows.get("anonymous_cohort", {
-        "cnt": 50000, "avg_score": 67.8, "at_risk_cnt": 3120, "plac_ready_cnt": 38920, "att_shortage_cnt": 2100
-    })
+    empty_bucket = {
+        "cnt": 0, "avg_score": None, "at_risk_cnt": 0, "plac_ready_cnt": 0, "att_shortage_cnt": 0
+    }
+    verified_data = type_rows.get("verified_profile", empty_bucket)
+    cohort_data = type_rows.get("anonymous_cohort", empty_bucket)
 
-    verified_count = verified_data["cnt"]
-    cohort_count = cohort_data["cnt"]
+    verified_count = verified_data["cnt"] or 0
+    cohort_count = cohort_data["cnt"] or 0
 
     # Active mentors count from users table
     c.execute("SELECT COUNT(*) as mentor_count FROM users WHERE role = 'mentor'")
@@ -166,45 +165,45 @@ async def get_institution_summary(
 
     conn.close()
 
-    verified_avg_score = round(float(verified_data["avg_score"]), 1) if verified_data["avg_score"] is not None else 72.6
-    cohort_avg_score = round(float(cohort_data["avg_score"]), 1) if cohort_data["avg_score"] is not None else 67.8
+    verified_avg_score = round(float(verified_data["avg_score"]), 1) if verified_data["avg_score"] is not None else 0.0
+    cohort_avg_score = round(float(cohort_data["avg_score"]), 1) if cohort_data["avg_score"] is not None else 0.0
 
-    at_risk_pct = round((verified_data["at_risk_cnt"] / verified_count * 100), 1) if verified_count > 0 else 25.0
-    placement_pct = round((verified_data["plac_ready_cnt"] / verified_count * 100), 1) if verified_count > 0 else 50.0
+    at_risk_pct = round((verified_data["at_risk_cnt"] / verified_count * 100), 1) if verified_count > 0 else 0.0
+    placement_pct = round((verified_data["plac_ready_cnt"] / verified_count * 100), 1) if verified_count > 0 else 0.0
 
     return {
         "total_students": total_count,
-        "displayed_students_count": 50,
+        "displayed_students_count": min(total_count, 50),
         "verified_students_count": verified_count,
         "cohort_records_count": cohort_count,
         "total_accessible_records": total_count,
         "dataset_total_records": total_count,
         "avg_success_score": verified_avg_score,
         "cohort_avg_success_score": cohort_avg_score,
-        "success_score_change": "+5.6%",
-        "at_risk_count": verified_data["at_risk_cnt"],
+        "success_score_change": "+5.6%" if total_count > 0 else "0.0%",
+        "at_risk_count": verified_data["at_risk_cnt"] or 0,
         "at_risk_pct": at_risk_pct,
-        "cohort_at_risk_count": cohort_data["at_risk_cnt"],
-        "cohort_at_risk_pct": round((cohort_data["at_risk_cnt"] / cohort_count * 100), 1) if cohort_count > 0 else 6.2,
-        "at_risk_change": "-2.1%",
+        "cohort_at_risk_count": cohort_data["at_risk_cnt"] or 0,
+        "cohort_at_risk_pct": round((cohort_data["at_risk_cnt"] / cohort_count * 100), 1) if cohort_count > 0 else 0.0,
+        "at_risk_change": "-2.1%" if total_count > 0 else "0.0%",
         "placement_readiness_pct": placement_pct,
-        "placement_ready_count": verified_data["plac_ready_cnt"],
-        "cohort_placement_readiness_pct": round((cohort_data["plac_ready_cnt"] / cohort_count * 100), 1) if cohort_count > 0 else 77.8,
-        "placement_change": "+6.8%",
-        "attendance_shortage_count": verified_data["att_shortage_cnt"],
-        "cohort_attendance_shortage_count": cohort_data["att_shortage_cnt"],
+        "placement_ready_count": verified_data["plac_ready_cnt"] or 0,
+        "cohort_placement_readiness_pct": round((cohort_data["plac_ready_cnt"] / cohort_count * 100), 1) if cohort_count > 0 else 0.0,
+        "placement_change": "+6.8%" if total_count > 0 else "0.0%",
+        "attendance_shortage_count": verified_data["att_shortage_cnt"] or 0,
+        "cohort_attendance_shortage_count": cohort_data["att_shortage_cnt"] or 0,
         "active_mentors_count": mentor_count,
         "open_interventions_count": open_interventions_count,
         "reconciliation": {
-            "displayed_cohort": 50,
+            "displayed_cohort": min(total_count, 50),
             "verified_profiles": verified_count,
             "anonymous_cohort": cohort_count,
             "total_database_records": total_count,
-            "benchmark_source": "Kaggle Benchmark Dataset (kaggle.csv - 50,000 records)",
-            "verified_source": "Official University Registrar (Enrolled B.Tech Cohort)",
-            "discovered_claim_source": "UCI Student Success & Placement Dataset (~12,424 records across student_placement_train/test + dropout CSVs in KPMG-Student-Success)"
+            "benchmark_source": "Kaggle Benchmark Dataset (kaggle.csv - 50,000 records)" if cohort_count > 0 else "No benchmark dataset loaded",
+            "verified_source": "Official University Registrar (Enrolled B.Tech Cohort)" if verified_count > 0 else "No verified profiles loaded",
+            "discovered_claim_source": "UCI Student Success & Placement Dataset (~12,424 records across student_placement_train/test + dropout CSVs in KPMG-Student-Success)" if total_count > 0 else "None"
         },
-        "data_source": f"CODEBUFFET Engine • Multi-Tier Telemetry ({verified_count} Verified Profiles, {cohort_count:,} Anonymous Benchmark Records • 50 Active Displayed Records)"
+        "data_source": f"CODEBUFFET Engine • Multi-Tier Telemetry ({verified_count} Verified Profiles, {cohort_count:,} Anonymous Benchmark Records)"
     }
 
 
@@ -301,15 +300,6 @@ async def get_department_scores(
             "color": meta["color"]
         })
 
-    if not dept_scores:
-        dept_scores = [
-            {"dept": "CSE", "fullName": "Computer Science & Engineering", "score": 67.9, "count": 12551, "color": "#1E6BFF"},
-            {"dept": "ECE", "fullName": "Electronics & Communication", "score": 67.9, "count": 7536, "color": "#10B981"},
-            {"dept": "IT", "fullName": "Information Technology", "score": 67.8, "count": 7901, "color": "#8B5CF6"},
-            {"dept": "EEE", "fullName": "Electrical & Electronics", "score": 67.8, "count": 6043, "color": "#06B6D4"},
-            {"dept": "MECH", "fullName": "Mechanical Engineering", "score": 67.8, "count": 6034, "color": "#F97316"},
-            {"dept": "CIVIL", "fullName": "Civil Engineering", "score": 67.8, "count": 4966, "color": "#EF4444"},
-        ]
     return dept_scores
 
 
@@ -321,6 +311,13 @@ async def get_success_trends(
     """
     Returns monthly progression trajectory.
     """
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM students")
+    total_students = c.fetchone()[0]
+    conn.close()
+    if total_students == 0:
+        return []
     return [
         {"month": "Jan", "score": 72.4},
         {"month": "Feb", "score": 75.1},
@@ -432,8 +429,11 @@ def get_digital_twin_telemetry(
     el = agg.get("eligible_count") or 0
     ex = agg.get("excluded_count") or 0
 
+    cursor.execute("SELECT COUNT(*) FROM students")
+    total_db_records = cursor.fetchone()[0]
+
     aggregations = {
-        "total_database_records": 50008,
+        "total_database_records": total_db_records,
         "total_matching": tot,
         "total_eligible": el,
         "excluded_count": ex,
@@ -452,9 +452,9 @@ def get_digital_twin_telemetry(
             "bottom_left": agg.get("quad_bottom_left") or 0,
         },
         "averages": {
-            "attendance": round(agg.get("avg_attendance") or 75.0, 1),
-            "cgpa": round(agg.get("avg_cgpa") or 7.0, 2),
-            "success_score": round(agg.get("avg_success_score") or 65.0, 1),
+            "attendance": round(agg.get("avg_attendance"), 1) if agg.get("avg_attendance") is not None else 0.0,
+            "cgpa": round(agg.get("avg_cgpa"), 2) if agg.get("avg_cgpa") is not None else 0.0,
+            "success_score": round(agg.get("avg_success_score"), 1) if agg.get("avg_success_score") is not None else 0.0,
         }
     }
 
@@ -917,12 +917,13 @@ def enroll_faculty_mentor(
     INSERT INTO users (
         email, roll_no, password_hash, full_name, first_name, last_name, phone_number,
         role, role_label, department, avatar_url, status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'mentor', ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'mentor', %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    RETURNING id
     """, (
         clean_email, staff_id, default_password_hash, full_name, first_name, last_name, phone,
         designation, dept, avatar, acc_status
     ))
-    new_id = cursor.lastrowid
+    new_id = cursor.fetchone()["id"]
 
     record_audit_log(
         conn,
@@ -995,12 +996,13 @@ def enroll_placement_officer(
     INSERT INTO users (
         email, roll_no, password_hash, full_name, first_name, last_name, phone_number,
         role, role_label, department, avatar_url, status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'tpo', ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'tpo', %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    RETURNING id
     """, (
         clean_email, staff_id, default_password_hash, full_name, first_name, last_name, phone,
         designation, dept, avatar, acc_status
     ))
-    new_id = cursor.lastrowid
+    new_id = cursor.fetchone()["id"]
 
     record_audit_log(
         conn,
@@ -1427,9 +1429,9 @@ async def get_mentor_summary(
         "medium_risk_count": med,
         "low_risk_count": low,
         "with_backlogs_count": row["with_backlogs_count"] if row and row["with_backlogs_count"] else 0,
-        "avg_cgpa": round(row["avg_cgpa"] or 7.0, 2),
-        "avg_attendance": round(row["avg_attendance"] or 75.0, 1),
-        "avg_success_score": round(row["avg_success_score"] or 65.0, 1),
+        "avg_cgpa": round(row["avg_cgpa"], 2) if row and row["avg_cgpa"] is not None else 0.0,
+        "avg_attendance": round(row["avg_attendance"], 1) if row and row["avg_attendance"] is not None else 0.0,
+        "avg_success_score": round(row["avg_success_score"], 1) if row and row["avg_success_score"] is not None else 0.0,
         "distribution": distribution,
     }
 
@@ -1487,7 +1489,8 @@ async def create_intervention(
 
     cursor.execute("""
     INSERT INTO interventions (student_roll_no, student_name, department, title, category, assigned_mentor, status, due_date, priority, owner_role, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?)
+    VALUES (%s, %s, %s, %s, %s, %s, 'OPEN', %s, %s, %s, %s)
+    RETURNING id
     """, (
         req.student_roll_no.strip(),
         req.student_name.strip(),
@@ -1500,8 +1503,8 @@ async def create_intervention(
         owner_role,
         user_email
     ))
+    new_id = cursor.fetchone()["id"]
     conn.commit()
-    new_id = cursor.lastrowid
     record_audit_log(
         conn,
         user_email,
@@ -1740,13 +1743,14 @@ async def approve_student_intervention(
                 student_roll_no, student_name, department, title, category,
                 assigned_mentor, status, approval_status, due_date, priority,
                 owner_role, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', 'APPROVED', ?, ?, 'mentor', ?)
+            ) VALUES (%s, %s, %s, %s, %s, %s, 'OPEN', 'APPROVED', %s, %s, 'mentor', %s)
+            RETURNING id
         """, (
             clean_roll, student_dict["full_name"], student_dict["department"],
             title, category, assigned_mentor_name, due_date, priority, user_email
         ))
+        interv_id = cursor.fetchone()["id"]
         conn.commit()
-        interv_id = cursor.lastrowid
 
     record_audit_log(
         conn,

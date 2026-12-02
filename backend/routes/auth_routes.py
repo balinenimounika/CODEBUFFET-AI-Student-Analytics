@@ -186,12 +186,13 @@ async def register(req: RegisterRequest):
     INSERT INTO users (
         email, roll_no, password_hash, full_name, first_name, last_name, phone_number,
         role, role_label, department, status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    RETURNING id
     """, (
         clean_email, unique_roll, p_hash, full_name, first_name, last_name, phone,
         role, role_label, dept, account_status
     ))
-    new_user_id = cursor.lastrowid
+    new_user_id = cursor.fetchone()["id"]
 
     # If student is active, register baseline profile in students table
     if role == "student" and account_status == "ACTIVE":
