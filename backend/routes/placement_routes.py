@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from fastapi import APIRouter, HTTPException, Depends, status, Query
 from backend.database import get_db_connection, record_audit_log
 from backend.auth import require_roles, get_current_user, hash_password, verify_password
+from backend.placement_tiers import PACKAGE_TIERS, classify_cgpa_package
 
 router = APIRouter(prefix="/api/placement", tags=["Placement Portal"])
 
@@ -463,9 +464,9 @@ async def list_placement_candidates(
     if eligibility_status and isinstance(eligibility_status, str) and eligibility_status.strip() and eligibility_status.upper() != "ALL":
         status_clean = eligibility_status.strip().upper()
         if status_clean == "ELIGIBLE":
-            where_conditions.append("s.cgpa >= 7.0 AND s.backlogs = 0 AND s.dsa_score >= 6.0")
+            where_conditions.append("s.cgpa >= 7.0 AND (s.backlogs IS NULL OR s.backlogs = 0) AND (s.dsa_score IS NULL OR s.dsa_score >= 6.0)")
         elif status_clean == "NEEDS_REVIEW":
-            where_conditions.append("((s.cgpa >= 6.0 AND s.cgpa < 7.0) OR (s.backlogs = 1) OR (s.dsa_score >= 5.0 AND s.dsa_score < 6.0)) AND s.backlogs <= 1")
+            where_conditions.append("((s.cgpa >= 6.0 AND s.cgpa < 7.0) OR (s.backlogs = 1) OR (s.dsa_score >= 5.0 AND s.dsa_score < 6.0)) AND (s.backlogs IS NULL OR s.backlogs <= 1)")
         elif status_clean == "INELIGIBLE":
             where_conditions.append("(s.cgpa < 6.0 OR s.backlogs > 1 OR s.dsa_score < 5.0)")
 
@@ -511,15 +512,16 @@ async def list_placement_candidates(
 
     # Data query
     data_sql = f"""
-    SELECT s.id, s.roll_no, s.user_id, s.full_name, s.department, s.year, s.semester,
+    SELECT s.id, s.roll_no, s.user_id, s.full_name, s.section, s.department, s.year, s.semester,
            s.cgpa, s.backlogs, s.overall_attendance_pct, s.coding_skills, s.dsa_score,
+           s.c_score, s.python_score, s.java_score, s.dsa_rating, s.other_languages, s.future_scope,
            s.aptitude_score, s.communication_skills, s.success_score,
            s.academic_risk_band, s.placement_risk_band, s.avatar_url,
-           s.record_type, s.source_provenance
+           s.record_type, s.source_provenance, s.data_completeness
     FROM students s
     WHERE {where_sql}
     ORDER BY {sort_col} {sort_dir}, s.id ASC
-    LIMIT ? OFFSET ?
+    LIMIT %s OFFSET %s
     """
     data_params = params + [limit, offset]
     c.execute(data_sql, data_params)
@@ -529,12 +531,16 @@ async def list_placement_candidates(
     for r in rows:
         roll = r["roll_no"]
         app = app_map.get(roll)
+        cgpa_val = float(r["cgpa"] or 0.0)
+        backlogs_val = r["backlogs"]
+        dsa_val = r["dsa_score"]
+        pkg = classify_cgpa_package(cgpa_val)
 
         if app and app.get("eligibility_status"):
             elig_status = app["eligibility_status"]
-        elif r["cgpa"] >= 7.0 and r["backlogs"] == 0 and r["dsa_score"] >= 6.0:
+        elif cgpa_val >= 7.0 and (backlogs_val is None or backlogs_val == 0) and (dsa_val is None or dsa_val >= 6.0):
             elig_status = "ELIGIBLE"
-        elif r["cgpa"] >= 6.0 and r["backlogs"] <= 1:
+        elif cgpa_val >= 6.0 and (backlogs_val is None or backlogs_val <= 1):
             elig_status = "NEEDS_REVIEW"
         else:
             elig_status = "INELIGIBLE"
@@ -549,13 +555,20 @@ async def list_placement_candidates(
             "roll_no": r["roll_no"],
             "name": r["full_name"],
             "full_name": r["full_name"],
+            "section": r["section"],
             "department": r["department"],
             "year": r["year"],
             "semester": r["semester"],
-            "cgpa": r["cgpa"],
-            "backlogs": r["backlogs"],
-            "dsa_score": r["dsa_score"],
-            "dsaScore": r["dsa_score"],
+            "cgpa": cgpa_val,
+            "backlogs": backlogs_val,
+            "dsa_score": dsa_val,
+            "dsaScore": dsa_val,
+            "dsa_rating": r["dsa_rating"],
+            "c_score": r["c_score"],
+            "python_score": r["python_score"],
+            "java_score": r["java_score"],
+            "other_languages": r["other_languages"],
+            "future_scope": r["future_scope"],
             "aptitude_score": r["aptitude_score"],
             "aptitudeScore": r["aptitude_score"],
             "attendance": r["overall_attendance_pct"],
@@ -568,9 +581,13 @@ async def list_placement_candidates(
             "placement_risk_band": r["placement_risk_band"],
             "academic_risk_band": r["academic_risk_band"],
             "eligibility_status": elig_status,
+            "package_lpa": pkg["package_lpa"],
+            "tier_id": pkg["tier_id"],
+            "tier_name": pkg["tier_name"],
+            "eligible_packages": pkg["eligible_packages"],
             "recruitment_stage": stage,
             "attendance_percentage": r["overall_attendance_pct"],
-            "active_backlogs": r["backlogs"],
+            "active_backlogs": backlogs_val,
             "placement_readiness_score": r["success_score"],
             "target_company": app.get("company_name") if app else None,
             "target_job_title": app.get("job_title") if app else None,
@@ -578,6 +595,7 @@ async def list_placement_candidates(
             "avatar_url": r["avatar_url"],
             "record_type": r["record_type"],
             "source_provenance": r["source_provenance"],
+            "data_completeness": r["data_completeness"],
         })
 
     conn.close()
@@ -1189,16 +1207,19 @@ async def get_placement_skill_benchmarks(
            ROUND(CAST(AVG(dsa_score) AS numeric), 1) as avg_dsa,
            ROUND(CAST(AVG(aptitude_score) AS numeric), 1) as avg_aptitude,
            ROUND(CAST(AVG(coding_skills) AS numeric), 1) as avg_coding,
+           ROUND(CAST(AVG(c_score) AS numeric), 2) as avg_c_5,
+           ROUND(CAST(AVG(python_score) AS numeric), 2) as avg_python_5,
+           ROUND(CAST(AVG(java_score) AS numeric), 2) as avg_java_5,
+           ROUND(CAST(AVG(dsa_rating) AS numeric), 2) as avg_dsa_5,
            ROUND(CAST(AVG(communication_skills) AS numeric), 1) as avg_communication,
            ROUND(CAST(AVG(overall_attendance_pct) AS numeric), 1) as avg_attendance,
            ROUND(CAST(AVG(lms_assignment_completion_pct) AS numeric), 1) as avg_lms
     FROM students
-    WHERE record_type = 'verified_profile' OR user_id IS NOT NULL OR roll_no LIKE %s
+    WHERE record_type = 'verified_profile' OR user_id IS NOT NULL
     GROUP BY department
-    """, ("STU-2024-%",))
+    """)
     dept_rows = [dict(r) for r in c.fetchall()]
 
-    # If no department rows returned from subset, run across full student database
     if not dept_rows:
         c.execute("""
         SELECT department,
@@ -1207,6 +1228,10 @@ async def get_placement_skill_benchmarks(
                ROUND(CAST(AVG(dsa_score) AS numeric), 1) as avg_dsa,
                ROUND(CAST(AVG(aptitude_score) AS numeric), 1) as avg_aptitude,
                ROUND(CAST(AVG(coding_skills) AS numeric), 1) as avg_coding,
+               ROUND(CAST(AVG(c_score) AS numeric), 2) as avg_c_5,
+               ROUND(CAST(AVG(python_score) AS numeric), 2) as avg_python_5,
+               ROUND(CAST(AVG(java_score) AS numeric), 2) as avg_java_5,
+               ROUND(CAST(AVG(dsa_rating) AS numeric), 2) as avg_dsa_5,
                ROUND(CAST(AVG(communication_skills) AS numeric), 1) as avg_communication,
                ROUND(CAST(AVG(overall_attendance_pct) AS numeric), 1) as avg_attendance,
                ROUND(CAST(AVG(lms_assignment_completion_pct) AS numeric), 1) as avg_lms
@@ -1230,32 +1255,26 @@ async def get_placement_skill_benchmarks(
     dept_skill_comparison = []
     for d in dept_rows:
         dept_name = d["department"]
-        avg_dsa = d["avg_dsa"] or 6.5
-        avg_apt = d["avg_aptitude"] or 65.0
-        avg_coding = d["avg_coding"] or 6.8
-        avg_comm = d["avg_communication"] or 6.5
+        avg_dsa = float(d["avg_dsa"] or 6.5)
+        avg_apt = float(d["avg_aptitude"] or 65.0)
+        avg_coding = float(d["avg_coding"] or 6.8)
+        avg_comm = float(d["avg_communication"] or 6.5)
 
-        # Deterministic language scores based on departmental domain focus
-        if "Computer Science" in dept_name or "Artificial Intelligence" in dept_name:
+        if d.get("avg_python_5") is not None and d.get("avg_java_5") is not None and d.get("avg_c_5") is not None:
+            python_score = round(float(d["avg_python_5"]) * 2.0, 1)
+            java_score = round(float(d["avg_java_5"]) * 2.0, 1)
+            cpp_score = round(float(d["avg_c_5"]) * 2.0, 1)
+            sql_score = round(avg_dsa, 1)
+        elif "Computer Science" in dept_name or "Artificial Intelligence" in dept_name:
             python_score = round(min(9.5, avg_coding * 1.08), 1)
             java_score = round(min(9.2, avg_coding * 1.02), 1)
             cpp_score = round(min(9.0, avg_dsa * 1.05), 1)
             sql_score = round(min(9.0, avg_coding * 0.98), 1)
-        elif "Information Technology" in dept_name:
-            python_score = round(min(9.3, avg_coding * 1.05), 1)
-            java_score = round(min(9.4, avg_coding * 1.06), 1)
-            cpp_score = round(min(8.6, avg_dsa * 0.96), 1)
-            sql_score = round(min(9.2, avg_coding * 1.04), 1)
-        elif "Electronics" in dept_name:
+        else:
             python_score = round(min(8.5, avg_coding * 0.92), 1)
             java_score = round(min(8.0, avg_coding * 0.88), 1)
-            cpp_score = round(min(9.2, avg_dsa * 1.10), 1)
-            sql_score = round(min(7.8, avg_coding * 0.85), 1)
-        else:
-            python_score = round(min(8.0, avg_coding * 0.88), 1)
-            java_score = round(min(7.6, avg_coding * 0.84), 1)
-            cpp_score = round(min(7.8, avg_dsa * 0.90), 1)
-            sql_score = round(min(7.5, avg_coding * 0.82), 1)
+            cpp_score = round(min(8.2, avg_dsa * 0.94), 1)
+            sql_score = round(min(8.0, avg_coding * 0.86), 1)
 
         dept_skill_comparison.append({
             "department": dept_name,
@@ -1286,12 +1305,16 @@ async def get_placement_skill_benchmarks(
     # Format specific gaps
     for s in students_needing_improvement:
         gaps = []
-        if s["cgpa"] < 7.0:
+        if s.get("cgpa") is not None and s["cgpa"] < 7.0:
             gaps.append(f"CGPA {s['cgpa']} < 7.0 corporate bar")
-        if s["dsa_score"] < 6.5:
+        if s.get("dsa_score") is not None and s["dsa_score"] < 6.5:
             gaps.append(f"DSA {s['dsa_score']}/10 (-{round(6.5 - s['dsa_score'], 1)} pts)")
-        if s["aptitude_score"] < 65.0:
+        elif s.get("dsa_score") is None:
+            gaps.append("DSA score pending assessment")
+        if s.get("aptitude_score") is not None and s["aptitude_score"] < 65.0:
             gaps.append(f"Aptitude {s['aptitude_score']}/100 (-{round(65.0 - s['aptitude_score'], 1)} pts)")
+        elif s.get("aptitude_score") is None:
+            gaps.append("Aptitude score pending assessment")
         s["identified_gaps"] = gaps
         s["action_plan"] = "Assigned to DSA Intensive BootCamp & Weekly Mock Test Series"
 
@@ -1592,7 +1615,7 @@ async def get_placement_analytics(
     c.execute("SELECT COUNT(*) FROM students WHERE record_type = 'verified_profile' OR user_id IS NOT NULL")
     tot_verified = c.fetchone()[0]
 
-    c.execute("SELECT COUNT(*) FROM students WHERE cgpa >= 7.0 AND backlogs = 0 AND dsa_score >= 6.0")
+    c.execute("SELECT COUNT(*) FROM students WHERE cgpa >= 7.0 AND (backlogs IS NULL OR backlogs = 0)")
     tot_eligible = c.fetchone()[0]
 
     c.execute("SELECT COUNT(*) FROM students WHERE placement_risk_band = 'LOW'")
@@ -1679,4 +1702,113 @@ async def get_placement_analytics(
         },
         "department_readiness": dept_rows,
         "company_outcomes": company_outcomes
+    }
+
+
+@router.get("/cgpa-tiers")
+async def get_cgpa_package_tiers(
+    tier: Optional[str] = None,
+    section: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = 1,
+    limit: int = 50,
+    current_user: dict = Depends(require_roles(["tpo", "admin", "mentor"]))
+):
+    """
+    Divides all students into CGPA-based LPA placement package tiers and shows
+    every package bracket each student is eligible for.
+    """
+    page = max(1, page)
+    limit = max(1, min(limit, 200))
+    offset = (page - 1) * limit
+
+    conn = get_db_connection()
+    c = conn.cursor()
+
+    c.execute("""
+        SELECT
+            COUNT(*) AS total_students,
+            SUM(CASE WHEN cgpa >= 9.0 THEN 1 ELSE 0 END) AS tier_1_count,
+            SUM(CASE WHEN cgpa >= 8.0 AND cgpa < 9.0 THEN 1 ELSE 0 END) AS tier_2_count,
+            SUM(CASE WHEN cgpa >= 7.0 AND cgpa < 8.0 THEN 1 ELSE 0 END) AS tier_3_count,
+            SUM(CASE WHEN cgpa >= 6.0 AND cgpa < 7.0 THEN 1 ELSE 0 END) AS tier_4_count,
+            SUM(CASE WHEN cgpa < 6.0 THEN 1 ELSE 0 END) AS recovery_count
+        FROM students
+    """)
+    agg = dict(c.fetchone() or {})
+    tier_counts = {
+        "TIER_1": int(agg.get("tier_1_count") or 0),
+        "TIER_2": int(agg.get("tier_2_count") or 0),
+        "TIER_3": int(agg.get("tier_3_count") or 0),
+        "TIER_4": int(agg.get("tier_4_count") or 0),
+        "RECOVERY": int(agg.get("recovery_count") or 0),
+    }
+
+    tiers_summary = [
+        {**t, "student_count": tier_counts.get(t["tier_id"], 0)}
+        for t in PACKAGE_TIERS
+    ]
+
+    where_clauses = ["1=1"]
+    params = []
+
+    if tier and tier.upper() != "ALL":
+        t_up = tier.strip().upper()
+        if t_up == "TIER_1":
+            where_clauses.append("cgpa >= 9.0")
+        elif t_up == "TIER_2":
+            where_clauses.append("cgpa >= 8.0 AND cgpa < 9.0")
+        elif t_up == "TIER_3":
+            where_clauses.append("cgpa >= 7.0 AND cgpa < 8.0")
+        elif t_up == "TIER_4":
+            where_clauses.append("cgpa >= 6.0 AND cgpa < 7.0")
+        elif t_up == "RECOVERY":
+            where_clauses.append("cgpa < 6.0")
+
+    if section and section.strip().upper() != "ALL":
+        where_clauses.append("section = %s")
+        params.append(section.strip())
+
+    if search and search.strip():
+        pat = f"%{search.strip().lower()}%"
+        where_clauses.append("(LOWER(full_name) LIKE %s OR LOWER(roll_no) LIKE %s)")
+        params.extend([pat, pat])
+
+    where_sql = " AND ".join(where_clauses)
+    c.execute(f"SELECT COUNT(*) AS cnt FROM students WHERE {where_sql}", params)
+    filtered_total = int(c.fetchone()["cnt"] or 0)
+
+    c.execute(f"""
+        SELECT roll_no, full_name, section, department, cgpa, academic_risk_band, placement_risk_band, assigned_mentor
+        FROM students
+        WHERE {where_sql}
+        ORDER BY cgpa DESC, roll_no ASC
+        LIMIT %s OFFSET %s
+    """, params + [limit, offset])
+    rows = c.fetchall()
+    conn.close()
+
+    students = []
+    for r in rows:
+        pkg = classify_cgpa_package(r["cgpa"])
+        students.append({
+            "roll_no": r["roll_no"],
+            "full_name": r["full_name"],
+            "section": r["section"],
+            "department": r["department"],
+            "cgpa": r["cgpa"],
+            "academic_risk_band": r["academic_risk_band"],
+            "placement_risk_band": r["placement_risk_band"],
+            "assigned_mentor": r["assigned_mentor"],
+            **pkg,
+        })
+
+    return {
+        "total_students": int(agg.get("total_students") or 0),
+        "tiers": tiers_summary,
+        "total": filtered_total,
+        "page": page,
+        "limit": limit,
+        "total_pages": max(1, (filtered_total + limit - 1) // limit),
+        "students": students,
     }

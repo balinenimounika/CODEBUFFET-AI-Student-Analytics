@@ -105,6 +105,7 @@ export const api = {
     if (paramsObj.academicRisk) params.append('academic_risk', paramsObj.academicRisk);
     if (paramsObj.placementRisk) params.append('placement_risk', paramsObj.placementRisk);
     if (paramsObj.department) params.append('department', paramsObj.department);
+    if (paramsObj.section) params.append('section', paramsObj.section);
     if (paramsObj.mentor) params.append('mentor', paramsObj.mentor);
     if (paramsObj.recordType) params.append('record_type', paramsObj.recordType);
     if (paramsObj.semester) params.append('semester', paramsObj.semester);
@@ -120,6 +121,10 @@ export const api = {
 
     const qs = params.toString() ? `?${params.toString()}` : '';
     return request(`/api/institution/students${qs}`);
+  },
+
+  lookupStudentByRegNo: (regNo) => {
+    return request(`/api/institution/students/lookup/${encodeURIComponent(String(regNo || '').trim())}`);
   },
 
   getDigitalTwinTelemetry: async (options = {}) => {
@@ -436,6 +441,17 @@ export const api = {
     }),
 
   getPlacementBenchmarks: () => request('/api/placement/benchmarks'),
+
+  getPlacementCgpaTiers: (paramsObj = {}) => {
+    const params = new URLSearchParams();
+    if (paramsObj.tier) params.append('tier', paramsObj.tier);
+    if (paramsObj.section) params.append('section', paramsObj.section);
+    if (paramsObj.search) params.append('search', paramsObj.search);
+    if (paramsObj.page) params.append('page', paramsObj.page);
+    if (paramsObj.limit) params.append('limit', paramsObj.limit);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return request(`/api/placement/cgpa-tiers${qs}`);
+  },
 
   getPlacementReports: () => request('/api/placement/reports'),
 

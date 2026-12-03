@@ -128,9 +128,9 @@ function StudentCanvasTooltip({ student, isDarkMode = false, style = {} }) {
         }}
       >
         <div>
-          <span style={{ fontSize: '0.68rem', color: '#64748B', display: 'block' }}>Attendance</span>
-          <strong style={{ fontSize: '0.86rem', color: student.attendance < 75 ? '#EF4444' : '#10B981' }}>
-            {student.attendance}%
+          <span style={{ fontSize: '0.68rem', color: '#64748B', display: 'block' }}>Section</span>
+          <strong style={{ fontSize: '0.86rem', color: '#1E6BFF' }}>
+            {student.section ? `Section ${student.section}` : 'CSE'}
           </strong>
         </div>
         <div>
@@ -140,7 +140,7 @@ function StudentCanvasTooltip({ student, isDarkMode = false, style = {} }) {
           </strong>
         </div>
         <div>
-          <span style={{ fontSize: '0.68rem', color: '#64748B', display: 'block' }}>Success Score</span>
+          <span style={{ fontSize: '0.68rem', color: '#64748B', display: 'block' }}>Score</span>
           <strong style={{ fontSize: '0.86rem', color: '#1E6BFF' }}>
             {student.successScore} pts
           </strong>
@@ -236,32 +236,33 @@ function CanvasScatterPlot({
     return students.filter((s) => getStudentRiskCategory(s) === filter);
   }, [students, filter]);
 
-  // Build 1D attendance bucket index for O(1) spatial lookup (< 0.05ms)
+  // Build 1D Score bucket index for O(1) spatial lookup (< 0.05ms)
   const spatialBuckets = useMemo(() => {
     const buckets = {};
     for (let i = 0; i < filteredStudents.length; i++) {
       const s = filteredStudents[i];
-      const attKey = Math.floor(Number(s.attendance || 0));
-      if (!buckets[attKey]) buckets[attKey] = [];
-      buckets[attKey].push(s);
+      const scoreVal = Number(s.successScore ?? (s.cgpa != null ? s.cgpa * 10 : 0));
+      const scoreKey = Math.floor(scoreVal);
+      if (!buckets[scoreKey]) buckets[scoreKey] = [];
+      buckets[scoreKey].push(s);
     }
     return buckets;
   }, [filteredStudents]);
 
   // Domain calculations
   const { xMin, xMax, yMin, yMax } = useMemo(() => {
-    let minX = 40;
+    let minX = 30;
     let maxX = 100;
-    let minY = 4.0;
+    let minY = 5.0;
     let maxY = 10.0;
 
     if (zoomLevel !== 1) {
-      const centerX = 75;
+      const centerX = 70;
       const spanX = (maxX - minX) / zoomLevel;
       minX = Math.max(0, Math.round(centerX - spanX / 2));
       maxX = Math.min(100, Math.round(centerX + spanX / 2));
 
-      const centerY = 7.0;
+      const centerY = 7.5;
       const spanY = (maxY - minY) / zoomLevel;
       minY = Math.max(0, Number((centerY - spanY / 2).toFixed(1)));
       maxY = Math.min(10, Number((centerY + spanY / 2).toFixed(1)));
@@ -290,7 +291,7 @@ function CanvasScatterPlot({
     const left = margin.left * dpr;
     const top = margin.top * dpr;
 
-    const toX = (att) => left + ((att - xMin) / (xMax - xMin)) * chartW;
+    const toX = (score) => left + ((score - xMin) / (xMax - xMin)) * chartW;
     const toY = (cgpa) => top + chartH - ((cgpa - yMin) / (yMax - yMin)) * chartH;
 
     // Draw background
@@ -302,10 +303,10 @@ function CanvasScatterPlot({
     ctx.lineWidth = 1 * dpr;
     ctx.setLineDash([3 * dpr, 3 * dpr]);
 
-    // Attendance grid (50, 60, 70, 80, 90, 100)
-    for (let att = 50; att <= 100; att += 10) {
-      if (att >= xMin && att <= xMax) {
-        const x = toX(att);
+    // Score grid (30..100)
+    for (let sc = 30; sc <= 100; sc += 10) {
+      if (sc >= xMin && sc <= xMax) {
+        const x = toX(sc);
         ctx.beginPath();
         ctx.moveTo(x, top);
         ctx.lineTo(x, top + chartH);
@@ -325,21 +326,21 @@ function CanvasScatterPlot({
     }
 
     // Draw Reference Lines
-    // 75% Mandatory Attendance Line
-    if (75 >= xMin && 75 <= xMax) {
-      const x75 = toX(75);
+    // 70 Score Cutoff Line
+    if (70 >= xMin && 70 <= xMax) {
+      const x70 = toX(70);
       ctx.strokeStyle = '#F59E0B';
       ctx.lineWidth = 1.5 * dpr;
       ctx.setLineDash([4 * dpr, 3 * dpr]);
       ctx.beginPath();
-      ctx.moveTo(x75, top);
-      ctx.lineTo(x75, top + chartH);
+      ctx.moveTo(x70, top);
+      ctx.lineTo(x70, top + chartH);
       ctx.stroke();
 
       // Label
       ctx.fillStyle = '#D97706';
       ctx.font = `bold ${10 * dpr}px Inter, sans-serif`;
-      ctx.fillText('75% Cutoff', x75 + 4 * dpr, top + 15 * dpr);
+      ctx.fillText('70 Score Cutoff', x70 + 4 * dpr, top + 15 * dpr);
     }
 
     // 7.0 CGPA Cutoff Line
@@ -379,9 +380,9 @@ function CanvasScatterPlot({
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
 
-    for (let att = 50; att <= 100; att += 10) {
-      if (att >= xMin && att <= xMax) {
-        ctx.fillText(`${att}%`, toX(att), top + chartH + 6 * dpr);
+    for (let sc = 30; sc <= 100; sc += 10) {
+      if (sc >= xMin && sc <= xMax) {
+        ctx.fillText(`${sc}`, toX(sc), top + chartH + 6 * dpr);
       }
     }
 
@@ -397,7 +398,7 @@ function CanvasScatterPlot({
     ctx.fillStyle = isDarkMode ? '#94A3B8' : '#475569';
     ctx.font = `bold ${11 * dpr}px Inter, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('Attendance Percentage (%) ➔', left + chartW / 2, top + chartH + 26 * dpr);
+    ctx.fillText('Student Score (0 - 100) ➔', left + chartW / 2, top + chartH + 26 * dpr);
 
     ctx.save();
     ctx.translate(16 * dpr, top + chartH / 2);
@@ -412,31 +413,26 @@ function CanvasScatterPlot({
     const lowPoints = [];
     const medPoints = [];
     const highPoints = [];
-    const verifiedPoints = [];
 
-    const baseRadius = (filteredStudents.length > 5000 ? 2.2 : 4.0) * dpr;
+    const baseRadius = (filteredStudents.length > 5000 ? 2.5 : 4.2) * dpr;
 
     for (let i = 0; i < filteredStudents.length; i++) {
       const s = filteredStudents[i];
-      const att = Number(s.attendance || 0);
+      const scoreVal = Number(s.successScore ?? (s.cgpa != null ? s.cgpa * 10 : 0));
       const cgpa = Number(s.cgpa || 0);
-      if (att < xMin || att > xMax || cgpa < yMin || cgpa > yMax) continue;
+      if (scoreVal < xMin || scoreVal > xMax || cgpa < yMin || cgpa > yMax) continue;
 
-      const px = toX(att);
+      const px = toX(scoreVal);
       const py = toY(cgpa);
 
-      if (s.recordType === 'verified_profile') {
-        verifiedPoints.push({ s, px, py });
-      } else {
-        const risk = getStudentRiskCategory(s);
-        if (risk === 'HIGH') highPoints.push({ px, py });
-        else if (risk === 'MEDIUM') medPoints.push({ px, py });
-        else lowPoints.push({ px, py });
-      }
+      const risk = getStudentRiskCategory(s);
+      if (risk === 'HIGH') highPoints.push({ px, py });
+      else if (risk === 'MEDIUM') medPoints.push({ px, py });
+      else lowPoints.push({ px, py });
     }
 
     // 1. Render Low Risk Points (Green)
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.72)';
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.78)';
     ctx.beginPath();
     for (let i = 0; i < lowPoints.length; i++) {
       const p = lowPoints[i];
@@ -446,7 +442,7 @@ function CanvasScatterPlot({
     ctx.fill();
 
     // 2. Render Medium Risk Points (Orange)
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.80)';
     ctx.beginPath();
     for (let i = 0; i < medPoints.length; i++) {
       const p = medPoints[i];
@@ -456,7 +452,7 @@ function CanvasScatterPlot({
     ctx.fill();
 
     // 3. Render High Risk Points (Red)
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.75)';
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
     ctx.beginPath();
     for (let i = 0; i < highPoints.length; i++) {
       const p = highPoints[i];
@@ -465,33 +461,9 @@ function CanvasScatterPlot({
     }
     ctx.fill();
 
-    // 4. Render Verified Enrolled Profiles on Top (Highlighted with Blue Ring)
-    const verifiedRadius = 5.0 * dpr;
-    for (let i = 0; i < verifiedPoints.length; i++) {
-      const { s, px, py } = verifiedPoints[i];
-      const risk = getStudentRiskCategory(s);
-      const color = RISK_CONFIG[risk].color;
-
-      // Outer glow/ring
-      ctx.strokeStyle = '#1E6BFF';
-      ctx.lineWidth = 2.5 * dpr;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(px, py, verifiedRadius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // White inner ring
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1 * dpr;
-      ctx.beginPath();
-      ctx.arc(px, py, verifiedRadius - 1.5 * dpr, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // 5. Render Hovered Student Crosshair & Focus Highlight
+    // 4. Render Hovered Student Crosshair & Focus Highlight
     if (hoveredStudent) {
-      const hx = toX(Number(hoveredStudent.attendance || 0));
+      const hx = toX(Number(hoveredStudent.successScore ?? (hoveredStudent.cgpa != null ? hoveredStudent.cgpa * 10 : 0)));
       const hy = toY(Number(hoveredStudent.cgpa || 0));
 
       // Crosshairs
@@ -586,7 +558,8 @@ function CanvasScatterPlot({
 
       for (let i = 0; i < candidates.length; i++) {
         const s = candidates[i];
-        const sx = margin.left + ((s.attendance - xMin) / (xMax - xMin)) * chartW;
+        const scoreVal = Number(s.successScore ?? (s.cgpa != null ? s.cgpa * 10 : 0));
+        const sx = margin.left + ((scoreVal - xMin) / (xMax - xMin)) * chartW;
         const sy = margin.top + chartH - ((s.cgpa - yMin) / (yMax - yMin)) * chartH;
         const dx = mouseX - sx;
         const dy = mouseY - sy;
@@ -661,7 +634,7 @@ function CanvasScatterPlot({
 export default function StudentDigitalTwin({
   students = [],
   aggregations = null,
-  totalDatabaseRecords = 50008,
+  totalDatabaseRecords = 1355,
   isLoading = false,
   mode = 'scatter-2d',
   onModeChange = null,
@@ -732,20 +705,21 @@ export default function StudentDigitalTwin({
       if (s.recordType === 'verified_profile') ver += 1;
       else bch += 1;
 
-      if (s.attendance != null && s.cgpa != null) eligible += 1;
+      if (s.successScore != null && s.cgpa != null) eligible += 1;
     }
 
     const tot = students.length;
+    const denom = eligible > 0 ? eligible : tot;
     return {
       lowCount: low,
       mediumCount: med,
       highCount: hi,
       totalCount: tot,
-      eligibleCount: eligible,
-      excludedCount: tot - eligible,
-      lowPct: eligible > 0 ? ((low / eligible) * 100).toFixed(1) : '0.0',
-      mediumPct: eligible > 0 ? ((med / eligible) * 100).toFixed(1) : '0.0',
-      highPct: eligible > 0 ? ((hi / eligible) * 100).toFixed(1) : '0.0',
+      eligibleCount: denom,
+      excludedCount: tot - denom,
+      lowPct: denom > 0 ? ((low / denom) * 100).toFixed(1) : '0.0',
+      mediumPct: denom > 0 ? ((med / denom) * 100).toFixed(1) : '0.0',
+      highPct: denom > 0 ? ((hi / denom) * 100).toFixed(1) : '0.0',
       verifiedCount: ver,
       benchmarkCount: bch,
     };
@@ -778,30 +752,37 @@ export default function StudentDigitalTwin({
     ];
   }, [lowCount, mediumCount, highCount, lowPct, mediumPct, highPct]);
 
-  // 2D Matrix Quadrants (Attendance Threshold: 75%, CGPA Threshold: 7.0)
+  // 2D Matrix Quadrants (Score Threshold: 70, CGPA Threshold: 7.0)
   const matrixQuadrants = useMemo(() => {
-    // If aggregations exist and contain quadrant counts, use them for exact counts
     const quadCounts = aggregations?.quadrants || {};
 
-    const qTopRight = [];   // High CGPA (>= 7.0), High Attendance (>= 75%) -> Star Tier-1 / Low Risk
-    const qTopLeft = [];    // High CGPA (>= 7.0), Low Attendance (< 75%) -> Strong Academics, Weak Attendance
-    const qBottomRight = [];// Low CGPA (< 7.0), High Attendance (>= 75%) -> Academic Support Needed
-    const qBottomLeft = []; // Low CGPA (< 7.0), Low Attendance (< 75%) -> Critical Dual Risk
+    const qTopRight = [];
+    const qTopLeft = [];
+    const qBottomRight = [];
+    const qBottomLeft = [];
+    let cTR = 0;
+    let cTL = 0;
+    let cBR = 0;
+    let cBL = 0;
 
     for (let i = 0; i < students.length; i++) {
       const s = students[i];
-      const att = Number(s.attendance || 0);
+      const scoreVal = Number(s.successScore || 0);
       const cgpa = Number(s.cgpa || 0);
-      const highAtt = att >= 75.0;
+      const highScore = scoreVal >= 70.0;
       const highCgpa = cgpa >= 7.0;
 
-      if (highCgpa && highAtt) {
+      if (highCgpa && highScore) {
+        cTR += 1;
         if (qTopRight.length < 50) qTopRight.push(s);
-      } else if (highCgpa && !highAtt) {
+      } else if (highCgpa && !highScore) {
+        cTL += 1;
         if (qTopLeft.length < 50) qTopLeft.push(s);
-      } else if (!highCgpa && highAtt) {
+      } else if (!highCgpa && highScore) {
+        cBR += 1;
         if (qBottomRight.length < 50) qBottomRight.push(s);
       } else {
+        cBL += 1;
         if (qBottomLeft.length < 50) qBottomLeft.push(s);
       }
     }
@@ -811,10 +792,10 @@ export default function StudentDigitalTwin({
       topLeft: qTopLeft,
       bottomRight: qBottomRight,
       bottomLeft: qBottomLeft,
-      topRightCount: quadCounts.top_right ?? 17655,
-      topLeftCount: quadCounts.top_left ?? 11880,
-      bottomRightCount: quadCounts.bottom_right ?? 1465,
-      bottomLeftCount: quadCounts.bottom_left ?? 19008,
+      topRightCount: quadCounts.top_right ?? cTR,
+      topLeftCount: quadCounts.top_left ?? cTL,
+      bottomRightCount: quadCounts.bottom_right ?? cBR,
+      bottomLeftCount: quadCounts.bottom_left ?? cBL,
     };
   }, [students, aggregations]);
 
@@ -861,7 +842,7 @@ export default function StudentDigitalTwin({
           Loading Complete Student Telemetry...
         </div>
         <p style={{ fontSize: '0.82rem', color: '#64748B', margin: 0 }}>
-          Synchronizing 50,008 student records across academic, attendance, and risk dimensions.
+          Synchronizing {totalDatabaseRecords.toLocaleString()} student records across academic, score, and risk dimensions.
         </p>
       </div>
     );
@@ -963,7 +944,7 @@ export default function StudentDigitalTwin({
                 border: `1px solid ${currentCohort === 'verified_profile' ? '#A7F3D0' : '#E2E8F0'}`,
               }}
             >
-              Cohort: {currentCohort === 'verified_profile' ? 'Verified Profiles (8)' : 'Benchmark (50,000)'}
+              Cohort: {currentCohort === 'verified_profile' ? `Verified Profiles (${totalDatabaseRecords.toLocaleString()})` : 'Benchmark Cohort'}
             </span>
           )}
 
@@ -1249,8 +1230,8 @@ export default function StudentDigitalTwin({
           />
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.74rem', color: '#64748B' }}>
-            <span>• Hover over any individual student point to view attendance, CGPA, risk band, and score details.</span>
-            <span>• Blue-highlighted points represent verified student profiles. Click point to inspect profile.</span>
+            <span>• Hover over any student dot to view Section, CGPA, risk band, and Score details.</span>
+            <span>• Click any student dot to inspect their full profile modal.</span>
           </div>
         </div>
       )}
@@ -1336,10 +1317,10 @@ export default function StudentDigitalTwin({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
                 <h4 style={{ margin: '0 0 2px 0', fontSize: '1rem', fontWeight: 800, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
-                  Complete Dataset Risk Breakdown ({totalDatabaseRecords.toLocaleString()} Records)
+                  Complete Dataset Risk Breakdown ({totalDatabaseRecords.toLocaleString()} Students)
                 </h4>
                 <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
-                  Interactive distribution based on academic backlogs, attendance, and placement factors across all records.
+                  Interactive distribution across Low, Medium, and High risk based on CGPA, backlogs, and coding/DSA scores.
                 </span>
               </div>
               {activeRiskFilter !== 'ALL' && onResetFilters && (
@@ -1423,7 +1404,7 @@ export default function StudentDigitalTwin({
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: '0.74rem', color: '#64748B', lineHeight: 1.4 }}>
-                Regular attendance (≥75%), zero active backlogs, and on-track technical performance. Zero intervention required.
+                CGPA ≥ 7.0, 0 active backlogs, and strong programming/DSA standing. Tier-1 placement ready.
               </p>
             </div>
 
@@ -1452,7 +1433,7 @@ export default function StudentDigitalTwin({
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: '0.74rem', color: '#64748B', lineHeight: 1.4 }}>
-                Early warning indicators: attendance between 65-75%, 1 backlog, or coding skill deficiencies. Mentor check-in advised.
+                Early warning indicators: moderate CGPA or programming/DSA skill gaps requiring mentor check-in.
               </p>
             </div>
 
@@ -1481,7 +1462,7 @@ export default function StudentDigitalTwin({
                 </div>
               </div>
               <p style={{ margin: 0, fontSize: '0.74rem', color: '#64748B', lineHeight: 1.4 }}>
-                Severe attendance shortage (&lt;65%), multiple active backlogs, or CGPA &lt;6.0. Requires 1-on-1 counseling intervention.
+                CGPA &lt; 6.5, multiple backlogs (2 backlogs), or critical technical skill gap requiring immediate mentoring.
               </p>
             </div>
           </div>
@@ -1510,10 +1491,10 @@ export default function StudentDigitalTwin({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Info size={16} style={{ flexShrink: 0 }} />
               <span>
-                <strong>2-Dimensional Risk Quadrant Matrix:</strong> Separates attendance behavior (X-axis, 75% cutoff) from academic performance (Y-axis, 7.0 CGPA threshold).
+                <strong>2-Dimensional Risk Quadrant Matrix:</strong> Separates composite student score (X-axis, 70 pts cutoff) from academic performance (Y-axis, 7.0 CGPA threshold).
               </span>
             </div>
-            <span style={{ fontWeight: 700 }}>{eligibleCount.toLocaleString()} Students Evaluated · 0 Excluded</span>
+            <span style={{ fontWeight: 700 }}>{eligibleCount.toLocaleString()} Students Evaluated · {excludedCount.toLocaleString()} Excluded</span>
           </div>
 
           {/* 4-Quadrant Visual Grid Matrix */}
@@ -1526,7 +1507,7 @@ export default function StudentDigitalTwin({
             }}
             className="matrix-grid-2x2"
           >
-            {/* Top-Left: High CGPA, Low Attendance (Attendance Alert) */}
+            {/* Top-Left: High CGPA, Lower Score (Skill Acceleration Needed) */}
             <div
               style={{
                 backgroundColor: '#FFFBEB',
@@ -1544,15 +1525,15 @@ export default function StudentDigitalTwin({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <AlertTriangle size={16} style={{ color: '#D97706' }} />
                     <strong style={{ fontSize: '0.86rem', color: '#92400E' }}>
-                      Strong CGPA, Weak Attendance
+                      Strong CGPA, Lower Score
                     </strong>
                   </div>
                   <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', backgroundColor: '#FEF3C7', color: '#92400E' }}>
-                    {matrixQuadrants.topLeftCount.toLocaleString()} Students (23.8%)
+                    {matrixQuadrants.topLeftCount.toLocaleString()} Students ({eligibleCount > 0 ? ((matrixQuadrants.topLeftCount / eligibleCount) * 100).toFixed(1) : '0.0'}%)
                   </span>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#78350F', marginBottom: '8px', lineHeight: 1.4 }}>
-                  CGPA ≥ 7.0 but Attendance &lt; 75%. Academically capable but vulnerable to university debarment policies.
+                  CGPA ≥ 7.0 but Score &lt; 70. Strong academic foundation needing DSA, coding &amp; aptitude acceleration for Tier-1 roles.
                 </div>
               </div>
 
@@ -1562,7 +1543,7 @@ export default function StudentDigitalTwin({
                   <span
                     key={s.id}
                     onClick={() => onStudentSelect && onStudentSelect(s)}
-                    title={`${s.name}: ${s.cgpa} CGPA, ${s.attendance}% Attendance`}
+                    title={`${s.name}: ${s.cgpa} CGPA, ${s.successScore} Score`}
                     style={{
                       fontSize: '0.70rem',
                       fontWeight: 600,
@@ -1574,7 +1555,7 @@ export default function StudentDigitalTwin({
                       cursor: 'pointer',
                     }}
                   >
-                    {s.name} ({s.attendance}%)
+                    {s.name} ({s.successScore} pts)
                   </span>
                 ))}
                 {matrixQuadrants.topLeftCount > matrixQuadrants.topLeft.length && (
@@ -1585,11 +1566,11 @@ export default function StudentDigitalTwin({
               </div>
 
               <div style={{ marginTop: '8px', fontSize: '0.68rem', fontWeight: 700, color: '#B45309' }}>
-                Recommendation: Immediate Attendance Counseling & Recovery Schedule
+                Recommendation: Coding &amp; Aptitude Acceleration Clinic
               </div>
             </div>
 
-            {/* Top-Right: High CGPA, High Attendance (Star Tier-1 / Low Risk) */}
+            {/* Top-Right: High CGPA, High Score (Star Tier-1 / Low Risk) */}
             <div
               style={{
                 backgroundColor: '#ECFDF5',
@@ -1611,11 +1592,11 @@ export default function StudentDigitalTwin({
                     </strong>
                   </div>
                   <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', backgroundColor: '#D1FAE5', color: '#065F46' }}>
-                    {matrixQuadrants.topRightCount.toLocaleString()} Students (35.3%)
+                    {matrixQuadrants.topRightCount.toLocaleString()} Students ({eligibleCount > 0 ? ((matrixQuadrants.topRightCount / eligibleCount) * 100).toFixed(1) : '0.0'}%)
                   </span>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#047857', marginBottom: '8px', lineHeight: 1.4 }}>
-                  CGPA ≥ 7.0 & Attendance ≥ 75%. Prime candidates for Tier-1 corporate placements and honors tracks.
+                  CGPA ≥ 7.0 &amp; Score ≥ 70. Prime candidates for Tier-1 corporate placements and super-dream drives.
                 </div>
               </div>
 
@@ -1625,7 +1606,7 @@ export default function StudentDigitalTwin({
                   <span
                     key={s.id}
                     onClick={() => onStudentSelect && onStudentSelect(s)}
-                    title={`${s.name}: ${s.cgpa} CGPA, ${s.attendance}% Attendance`}
+                    title={`${s.name}: ${s.cgpa} CGPA, ${s.successScore} Score`}
                     style={{
                       fontSize: '0.70rem',
                       fontWeight: 600,
@@ -1648,11 +1629,11 @@ export default function StudentDigitalTwin({
               </div>
 
               <div style={{ marginTop: '8px', fontSize: '0.68rem', fontWeight: 700, color: '#047857' }}>
-                Recommendation: Super-Dream Placement Drives & Corporate Mentorship
+                Recommendation: Super-Dream Placement Drives &amp; Corporate Mentorship
               </div>
             </div>
 
-            {/* Bottom-Left: Low CGPA, Low Attendance (Critical Dual-Risk) */}
+            {/* Bottom-Left: Low CGPA, Lower Score (Critical Dual-Risk) */}
             <div
               style={{
                 backgroundColor: '#FEF2F2',
@@ -1674,11 +1655,11 @@ export default function StudentDigitalTwin({
                     </strong>
                   </div>
                   <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', backgroundColor: '#FEE2E2', color: '#991B1B' }}>
-                    {matrixQuadrants.bottomLeftCount.toLocaleString()} Students (38.0%)
+                    {matrixQuadrants.bottomLeftCount.toLocaleString()} Students ({eligibleCount > 0 ? ((matrixQuadrants.bottomLeftCount / eligibleCount) * 100).toFixed(1) : '0.0'}%)
                   </span>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#7F1D1D', marginBottom: '8px', lineHeight: 1.4 }}>
-                  CGPA &lt; 7.0 & Attendance &lt; 75%. Critical dual vulnerability requiring urgent remedial intervention.
+                  CGPA &lt; 7.0 &amp; Score &lt; 70. Critical dual vulnerability requiring urgent backlog &amp; coding remedial intervention.
                 </div>
               </div>
 
@@ -1688,7 +1669,7 @@ export default function StudentDigitalTwin({
                   <span
                     key={s.id}
                     onClick={() => onStudentSelect && onStudentSelect(s)}
-                    title={`${s.name}: ${s.cgpa} CGPA, ${s.attendance}% Attendance`}
+                    title={`${s.name}: ${s.cgpa} CGPA, ${s.successScore} Score`}
                     style={{
                       fontSize: '0.70rem',
                       fontWeight: 600,
@@ -1700,7 +1681,7 @@ export default function StudentDigitalTwin({
                       cursor: 'pointer',
                     }}
                   >
-                    {s.name} ({s.cgpa} / {s.attendance}%)
+                    {s.name} ({s.cgpa} / {s.successScore} pts)
                   </span>
                 ))}
                 {matrixQuadrants.bottomLeftCount > matrixQuadrants.bottomLeft.length && (
@@ -1711,11 +1692,11 @@ export default function StudentDigitalTwin({
               </div>
 
               <div style={{ marginTop: '8px', fontSize: '0.68rem', fontWeight: 700, color: '#B91C1C' }}>
-                Recommendation: Mandatory 1-on-1 Faculty Mentorship & Arrears Remedial
+                Recommendation: Mandatory 1-on-1 Faculty Mentorship &amp; Arrears Remedial
               </div>
             </div>
 
-            {/* Bottom-Right: Low CGPA, High Attendance (Academic Support Needed) */}
+            {/* Bottom-Right: Low CGPA, High Score (Academic Support Needed) */}
             <div
               style={{
                 backgroundColor: '#EFF6FF',
@@ -1737,11 +1718,11 @@ export default function StudentDigitalTwin({
                     </strong>
                   </div>
                   <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '2px 8px', borderRadius: '4px', backgroundColor: '#DBEAFE', color: '#1E40AF' }}>
-                    {matrixQuadrants.bottomRightCount.toLocaleString()} Students (2.9%)
+                    {matrixQuadrants.bottomRightCount.toLocaleString()} Students ({eligibleCount > 0 ? ((matrixQuadrants.bottomRightCount / eligibleCount) * 100).toFixed(1) : '0.0'}%)
                   </span>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#1E3A8A', marginBottom: '8px', lineHeight: 1.4 }}>
-                  Attendance ≥ 75% but CGPA &lt; 7.0. High diligence students needing tutoring to clear conceptual backlogs.
+                  Score ≥ 70 but CGPA &lt; 7.0. Technically strong students needing academic mentoring to clear conceptual backlogs.
                 </div>
               </div>
 
@@ -1751,7 +1732,7 @@ export default function StudentDigitalTwin({
                   <span
                     key={s.id}
                     onClick={() => onStudentSelect && onStudentSelect(s)}
-                    title={`${s.name}: ${s.cgpa} CGPA, ${s.attendance}% Attendance`}
+                    title={`${s.name}: ${s.cgpa} CGPA, ${s.successScore} Score`}
                     style={{
                       fontSize: '0.70rem',
                       fontWeight: 600,
@@ -1774,7 +1755,7 @@ export default function StudentDigitalTwin({
               </div>
 
               <div style={{ marginTop: '8px', fontSize: '0.68rem', fontWeight: 700, color: '#1D4ED8' }}>
-                Recommendation: Peer Tutoring & DSA Problem Solving Clinics
+                Recommendation: Peer Tutoring &amp; Backlog Recovery Plan
               </div>
             </div>
           </div>

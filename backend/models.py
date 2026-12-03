@@ -58,6 +58,7 @@ class Student(Base):
         Index("idx_students_roll_no", "roll_no"),
         Index("idx_students_name", "full_name"),
         Index("idx_students_backlogs", "backlogs"),
+        Index("idx_students_section", "section"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -66,17 +67,25 @@ class Student(Base):
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     full_name: Mapped[str] = mapped_column(Text, nullable=False)
+    section: Mapped[str | None] = mapped_column(Text, nullable=True)
     department: Mapped[str] = mapped_column(Text, nullable=False)
     year: Mapped[str] = mapped_column(Text, nullable=False)
     semester: Mapped[int] = mapped_column(Integer, nullable=False)
     cgpa: Mapped[float] = mapped_column(Float, nullable=False)
-    backlogs: Mapped[int] = mapped_column(Integer, nullable=False)
-    overall_attendance_pct: Mapped[float] = mapped_column(Float, nullable=False)
-    coding_skills: Mapped[float] = mapped_column(Float, nullable=False)
-    dsa_score: Mapped[float] = mapped_column(Float, nullable=False)
-    aptitude_score: Mapped[float] = mapped_column(Float, nullable=False)
-    communication_skills: Mapped[float] = mapped_column(Float, nullable=False)
-    lms_assignment_completion_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    backlogs: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    overall_attendance_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    coding_skills: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dsa_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    c_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    python_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    java_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dsa_rating: Mapped[float | None] = mapped_column(Float, nullable=True)
+    other_languages: Mapped[str | None] = mapped_column(Text, nullable=True)
+    future_scope: Mapped[str | None] = mapped_column(Text, nullable=True)
+    minors: Mapped[str | None] = mapped_column(Text, nullable=True)
+    aptitude_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    communication_skills: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lms_assignment_completion_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     success_score: Mapped[float] = mapped_column(Float, nullable=False)
     academic_risk_prob: Mapped[float] = mapped_column(Float, nullable=False)
     academic_risk_band: Mapped[str] = mapped_column(Text, nullable=False)

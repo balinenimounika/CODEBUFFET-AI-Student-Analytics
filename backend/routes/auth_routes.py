@@ -272,7 +272,18 @@ async def login(req: LoginRequest):
     user_row = cursor.fetchone()
     conn.close()
 
-    if not user_row or not verify_password(req.password, user_row["password_hash"]):
+    is_valid_password = bool(user_row and verify_password(req.password, user_row["password_hash"]))
+    if (
+        not is_valid_password
+        and user_row
+        and user_row["role"] == "student"
+        and user_row["roll_no"]
+        and req.password.strip().upper() == user_row["roll_no"].strip().upper()
+    ):
+        # Allow case-insensitive default regno password only if the student's password is still their roll_no
+        is_valid_password = verify_password(user_row["roll_no"].strip().upper(), user_row["password_hash"])
+
+    if not user_row or not is_valid_password:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email/username or password"

@@ -99,11 +99,11 @@ export default function CampusDashboard() {
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
+  const [sectionFilter, setSectionFilter] = useState('ALL');
   const [riskFilter, setRiskFilter] = useState('ALL');
   const [academicRiskFilter, setAcademicRiskFilter] = useState('ALL');
   const [placementRiskFilter, setPlacementRiskFilter] = useState('ALL');
   const [mentorFilter, setMentorFilter] = useState('ALL');
-  const [attendanceRangeFilter, setAttendanceRangeFilter] = useState('ALL');
 
   // Server-side Pagination & Sorting
   const [currentPage, setCurrentPage] = useState(1);
@@ -192,7 +192,6 @@ export default function CampusDashboard() {
   const [newStudentName, setNewStudentName] = useState('');
   const [newStudentDept, setNewStudentDept] = useState('Computer Science & Engineering');
   const [newStudentCgpa, setNewStudentCgpa] = useState('7.8');
-  const [newStudentAtt, setNewStudentAtt] = useState('85.0');
   const [newStudentBacklogs, setNewStudentBacklogs] = useState('0');
   const [newStudentMentor, setNewStudentMentor] = useState('Prof. Rajesh Kumar');
   const [enrollSubmitting, setEnrollSubmitting] = useState(false);
@@ -419,9 +418,9 @@ export default function CampusDashboard() {
           academicRisk: academicRiskFilter !== 'ALL' ? academicRiskFilter : undefined,
           placementRisk: placementRiskFilter !== 'ALL' ? placementRiskFilter : undefined,
           department: deptFilter !== 'ALL' ? deptFilter : undefined,
+          section: sectionFilter !== 'ALL' ? sectionFilter : undefined,
           mentor: mentorFilter !== 'ALL' ? mentorFilter : undefined,
           recordType: recordTypeFilter,
-          attendanceRange: attendanceRangeFilter !== 'ALL' ? attendanceRangeFilter : undefined,
           sortBy,
           sortOrder,
           page: currentPage,
@@ -468,12 +467,12 @@ export default function CampusDashboard() {
   }, [
     searchQuery,
     deptFilter,
+    sectionFilter,
     riskFilter,
     academicRiskFilter,
     placementRiskFilter,
     mentorFilter,
     recordTypeFilter,
-    attendanceRangeFilter,
     sortBy,
     sortOrder,
     currentPage,
@@ -527,7 +526,6 @@ export default function CampusDashboard() {
         semester: 6,
         cgpa: parseFloat(newStudentCgpa) || 7.5,
         backlogs: parseInt(newStudentBacklogs, 10) || 0,
-        overall_attendance_pct: parseFloat(newStudentAtt) || 85.0,
         coding_skills: 7.0,
         dsa_score: 7.0,
         aptitude_score: 75.0,
@@ -1382,12 +1380,12 @@ export default function CampusDashboard() {
                                     fontWeight: 700,
                                     backgroundColor:
                                       app.role === 'mentor' ? 'rgba(139, 92, 246, 0.12)' :
-                                      app.role === 'admin' ? 'rgba(30, 107, 255, 0.12)' :
-                                      app.role === 'tpo' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
+                                        app.role === 'admin' ? 'rgba(30, 107, 255, 0.12)' :
+                                          app.role === 'tpo' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
                                     color:
                                       app.role === 'mentor' ? '#8B5CF6' :
-                                      app.role === 'admin' ? '#1E6BFF' :
-                                      app.role === 'tpo' ? '#F59E0B' : '#10B981',
+                                        app.role === 'admin' ? '#1E6BFF' :
+                                          app.role === 'tpo' ? '#F59E0B' : '#10B981',
                                   }}
                                 >
                                   {app.role_label || app.role}
@@ -1411,10 +1409,10 @@ export default function CampusDashboard() {
                                     fontWeight: 700,
                                     backgroundColor:
                                       app.status === 'PENDING_APPROVAL' ? '#FEF3C7' :
-                                      app.status === 'ACTIVE' ? '#DCFCE7' : '#FEE2E2',
+                                        app.status === 'ACTIVE' ? '#DCFCE7' : '#FEE2E2',
                                     color:
                                       app.status === 'PENDING_APPROVAL' ? '#B45309' :
-                                      app.status === 'ACTIVE' ? '#15803D' : '#B91C1C',
+                                        app.status === 'ACTIVE' ? '#15803D' : '#B91C1C',
                                   }}
                                 >
                                   {app.status === 'PENDING_APPROVAL' && <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706' }} />}
@@ -1500,1373 +1498,1404 @@ export default function CampusDashboard() {
             ) : (
               <>
 
-            {/* High-Visibility Institutional Account Approval Alert Callout */}
-            {approvalsCounts.total_pending > 0 && activeNav !== 'Approvals' && (
-              <div
-                style={{
-                  padding: '14px 20px',
-                  borderRadius: '12px',
-                  backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
-                  border: `1px solid ${isDarkMode ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A'}`,
-                  color: isDarkMode ? '#FCD34D' : '#92400E',
-                  fontSize: '0.88rem',
-                  fontWeight: 600,
-                  marginBottom: '1.5rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  boxShadow: '0 2px 6px rgba(245, 158, 11, 0.08)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <ShieldAlert size={20} style={{ color: '#F59E0B', flexShrink: 0 }} />
-                  <span>
-                    <strong>{approvalsCounts.total_pending} Institutional Account{approvalsCounts.total_pending > 1 ? 's' : ''}</strong> pending administrative verification. Restricted institutional roles require approval before dashboard access is unlocked.
-                  </span>
-                </div>
-                <button
-                  onClick={() => setActiveNav('Approvals')}
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: '8px',
-                    backgroundColor: '#D97706',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontSize: '0.80rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    marginLeft: '12px',
-                  }}
-                >
-                  Review & Approve →
-                </button>
-              </div>
-            )}
-
-            {/* ===================================================================
-                SECTION A: EXECUTIVE OVERVIEW & PROVENANCE RECONCILIATION
-                =================================================================== */}
-            <div
-              style={{
-                position: 'relative',
-                borderRadius: '20px',
-                overflow: 'hidden',
-                marginBottom: '1.75rem',
-                minHeight: '170px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '2rem 2.5rem',
-                backgroundImage: `linear-gradient(to right, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.76) 55%, rgba(15, 23, 42, 0.92) 100%), url('/assets/images/codebuffet_campus_entrance.jpg')`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center 40%',
-                boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-              }}
-            >
-              <div>
-                <h1 style={{ fontSize: '2.0rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.15, margin: 0, letterSpacing: '-0.02em' }}>
-                  Institutional Student Success Platform
-                </h1>
-              </div>
-            </div>
-
-            {/* 6 EXECUTIVE METRIC STAT CARDS */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '1rem',
-                marginBottom: '1.75rem',
-              }}
-            >
-              {/* Card 1: Total Students */}
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Total Records (Database)</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px' }}>
-                      {(summaryData.total_students ?? 0).toLocaleString()}
-                    </div>
-                  </div>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
-                    <Users size={20} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: '6px' }}>
-                  {cohortStudents.length} Displayed Cohort · {(summaryData.total_students ?? 0).toLocaleString()} Total in DB
-                </div>
-              </div>
-
-              {/* Card 2: Average Success Score */}
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Avg. Success Score</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#10B981' }}>
-                      {summaryData.avg_success_score ?? 0}%
-                    </div>
-                  </div>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#ECFDF5', color: '#10B981' }}>
-                    <GraduationCap size={20} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
-                  6-Factor Composite Index
-                </div>
-              </div>
-
-              {/* Card 3: Placement Readiness */}
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Placement Ready</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#1E6BFF' }}>
-                      {summaryData.cohort_placement_readiness_pct ?? 0}%
-                    </div>
-                  </div>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
-                    <Briefcase size={20} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: '6px' }}>
-                  {(summaryData.total_students ?? 0) > 0 ? '▲ +6.8% MoM Conversion' : 'No cohort records'}
-                </div>
-              </div>
-
-              {/* Card 4: At-Risk Population */}
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>At-Risk Population</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#EF4444' }}>
-                      {summaryData.at_risk_count ?? 0} Students
-                    </div>
-                  </div>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FEF2F2', color: '#EF4444' }}>
-                    <AlertTriangle size={20} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#DC2626', fontWeight: 600, marginTop: '6px' }}>
-                  {summaryData.at_risk_pct ?? 0}% of Enrolled Cohort
-                </div>
-              </div>
-
-              {/* Card 5: Attendance Shortage */}
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Attendance Shortage</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#F59E0B' }}>
-                      {summaryData.attendance_shortage_count ?? 0}
-                    </div>
-                  </div>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FFFBEB', color: '#F59E0B' }}>
-                    <Activity size={20} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#D97706', fontWeight: 600, marginTop: '6px' }}>
-                  Below 75.0% Mandatory Cutoff
-                </div>
-              </div>
-
-              {/* Card 6: Active Mentors */}
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                  borderRadius: '14px',
-                  padding: '1.15rem 1.25rem',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Faculty Mentors</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#8B5CF6' }}>
-                      {summaryData.active_mentors_count ?? 0} Mentors
-                    </div>
-                  </div>
-                  <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FAF5FF', color: '#8B5CF6' }}>
-                    <ShieldCheck size={20} />
-                  </div>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
-                  {summaryData.open_interventions_count ?? 0} Active Action Items
-                </div>
-              </div>
-            </div>
-
-            {/* MENTOR SCOPE SWITCHER BAR */}
-            <div
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                borderRadius: '14px',
-                padding: '0.9rem 1.25rem',
-                marginBottom: '1.75rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '0.80rem', fontWeight: 700, color: '#64748B' }}>
-                  Faculty Mentor Scope:
-                </span>
-                <button
-                  onClick={() => { setMentorFilter('ALL'); setCurrentPage(1); }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    border: mentorFilter === 'ALL' ? '2px solid #1E6BFF' : `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                    backgroundColor: mentorFilter === 'ALL' ? '#EFF6FF' : 'transparent',
-                    color: mentorFilter === 'ALL' ? '#1E6BFF' : isDarkMode ? '#FFFFFF' : '#475569',
-                    cursor: 'pointer',
-                  }}
-                >
-                  All Faculty Mentors
-                </button>
-                {activeMentorsDisplay.map((m) => (
-                  <button
-                    key={m.name}
-                    onClick={() => { setMentorFilter(m.name); setCurrentPage(1); }}
+                {/* High-Visibility Institutional Account Approval Alert Callout */}
+                {approvalsCounts.total_pending > 0 && activeNav !== 'Approvals' && (
+                  <div
                     style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.78rem',
+                      padding: '14px 20px',
+                      borderRadius: '12px',
+                      backgroundColor: isDarkMode ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+                      border: `1px solid ${isDarkMode ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A'}`,
+                      color: isDarkMode ? '#FCD34D' : '#92400E',
+                      fontSize: '0.88rem',
                       fontWeight: 600,
-                      border: mentorFilter === m.name ? '2px solid #1E6BFF' : `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                      backgroundColor: mentorFilter === m.name ? '#EFF6FF' : 'transparent',
-                      color: mentorFilter === m.name ? '#1E6BFF' : isDarkMode ? '#FFFFFF' : '#475569',
-                      cursor: 'pointer',
+                      marginBottom: '1.5rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      boxShadow: '0 2px 6px rgba(245, 158, 11, 0.08)',
                     }}
                   >
-                    {m.name} ({m.assigned_students_count || 3} assigned)
-                  </button>
-                ))}
-              </div>
-            </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <ShieldAlert size={20} style={{ color: '#F59E0B', flexShrink: 0 }} />
+                      <span>
+                        <strong>{approvalsCounts.total_pending} Institutional Account{approvalsCounts.total_pending > 1 ? 's' : ''}</strong> pending administrative verification. Restricted institutional roles require approval before dashboard access is unlocked.
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setActiveNav('Approvals')}
+                      style={{
+                        padding: '6px 14px',
+                        borderRadius: '8px',
+                        backgroundColor: '#D97706',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        fontSize: '0.80rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        marginLeft: '12px',
+                      }}
+                    >
+                      Review & Approve →
+                    </button>
+                  </div>
+                )}
 
-            {/* ===================================================================
+                {/* ===================================================================
+                SECTION A: EXECUTIVE OVERVIEW & PROVENANCE RECONCILIATION
+                =================================================================== */}
+                <div
+                  style={{
+                    position: 'relative',
+                    borderRadius: '20px',
+                    overflow: 'hidden',
+                    marginBottom: '1.75rem',
+                    minHeight: '170px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '2rem 2.5rem',
+                    backgroundImage: `linear-gradient(to right, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.76) 55%, rgba(15, 23, 42, 0.92) 100%), url('/assets/images/codebuffet_campus_entrance.jpg')`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center 40%',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                  }}
+                >
+                  <div>
+                    <h1 style={{ fontSize: '2.0rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.15, margin: 0, letterSpacing: '-0.02em' }}>
+                      Institutional Student Success Platform
+                    </h1>
+                  </div>
+                </div>
+
+                {/* 6 EXECUTIVE METRIC STAT CARDS */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                    gap: '1rem',
+                    marginBottom: '1.75rem',
+                  }}
+                >
+                  {/* Card 1: Total Students */}
+                  <div
+                    style={{
+                      backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                      border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                      borderRadius: '14px',
+                      padding: '1.15rem 1.25rem',
+                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Total Records (Database)</div>
+                        <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px' }}>
+                          {(summaryData.total_students ?? 0).toLocaleString()}
+                        </div>
+                      </div>
+                      <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
+                        <Users size={20} />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: '6px' }}>
+                      {cohortStudents.length} Displayed Cohort · {(summaryData.total_students ?? 0).toLocaleString()} Total in DB
+                    </div>
+                  </div>
+
+                  {/* Card 2: Average Success Score */}
+                  <div
+                    style={{
+                      backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                      border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                      borderRadius: '14px',
+                      padding: '1.15rem 1.25rem',
+                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Avg. Score</div>
+                        <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#10B981' }}>
+                          {summaryData.avg_success_score ?? 0}%
+                        </div>
+                      </div>
+                      <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#ECFDF5', color: '#10B981' }}>
+                        <GraduationCap size={20} />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
+                      6-Factor Composite Index
+                    </div>
+                  </div>
+
+                  {/* Card 3: Placement Readiness */}
+                  <div
+                    style={{
+                      backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                      border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                      borderRadius: '14px',
+                      padding: '1.15rem 1.25rem',
+                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Placement Ready</div>
+                        <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#1E6BFF' }}>
+                          {summaryData.placement_readiness_pct ?? 0}%
+                        </div>
+                      </div>
+                      <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
+                        <Briefcase size={20} />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: '6px' }}>
+                      {(summaryData.total_students ?? 0) > 0 ? `${(summaryData.placement_ready_count ?? 0).toLocaleString()} Low Risk Tier-1 Candidates` : 'No cohort records'}
+                    </div>
+                  </div>
+
+                  {/* Card 4: At-Risk Population */}
+                  <div
+                    style={{
+                      backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                      border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                      borderRadius: '14px',
+                      padding: '1.15rem 1.25rem',
+                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>At-Risk Population</div>
+                        <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#EF4444' }}>
+                          {summaryData.at_risk_count ?? 0} Students
+                        </div>
+                      </div>
+                      <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FEF2F2', color: '#EF4444' }}>
+                        <AlertTriangle size={20} />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#DC2626', fontWeight: 600, marginTop: '6px' }}>
+                      {summaryData.at_risk_pct ?? 0}% of Enrolled Cohort
+                    </div>
+                  </div>
+
+                  {/* Card 5: Active Mentors */}
+                  <div
+                    style={{
+                      backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                      border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                      borderRadius: '14px',
+                      padding: '1.15rem 1.25rem',
+                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600 }}>Faculty Mentors</div>
+                        <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px', color: '#8B5CF6' }}>
+                          {summaryData.active_mentors_count ?? 0} Mentors
+                        </div>
+                      </div>
+                      <div style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#FAF5FF', color: '#8B5CF6' }}>
+                        <ShieldCheck size={20} />
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
+                      {summaryData.open_interventions_count ?? 0} Active Action Items
+                    </div>
+                  </div>
+                </div>
+
+                {/* MENTOR SCOPE SWITCHER BAR */}
+                <div
+                  style={{
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    borderRadius: '14px',
+                    padding: '0.9rem 1.25rem',
+                    marginBottom: '1.75rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '0.80rem', fontWeight: 700, color: '#64748B' }}>
+                      Faculty Mentor Scope:
+                    </span>
+                    <button
+                      onClick={() => { setMentorFilter('ALL'); setCurrentPage(1); }}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        border: mentorFilter === 'ALL' ? '2px solid #1E6BFF' : `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                        backgroundColor: mentorFilter === 'ALL' ? '#EFF6FF' : 'transparent',
+                        color: mentorFilter === 'ALL' ? '#1E6BFF' : isDarkMode ? '#FFFFFF' : '#475569',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      All Faculty Mentors
+                    </button>
+                    {activeMentorsDisplay.map((m) => (
+                      <button
+                        key={m.name}
+                        onClick={() => { setMentorFilter(m.name); setCurrentPage(1); }}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          border: mentorFilter === m.name ? '2px solid #1E6BFF' : `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: mentorFilter === m.name ? '#EFF6FF' : 'transparent',
+                          color: mentorFilter === m.name ? '#1E6BFF' : isDarkMode ? '#FFFFFF' : '#475569',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {m.name} ({m.assigned_students_count ?? 0} assigned)
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* ===================================================================
                 DIFFERENTIATOR 1: STUDENT SUCCESS DIGITAL TWIN
                 =================================================================== */}
-            <div
-              id="digital-twin-section"
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                padding: '1.5rem',
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Compass size={20} style={{ color: '#1E6BFF' }} />
-                    <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                      Differentiator 1: Student Success Digital Twin
-                    </h2>
+                <div
+                  id="digital-twin-section"
+                  style={{
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    padding: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+                    marginBottom: '1.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Compass size={20} style={{ color: '#1E6BFF' }} />
+                        <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                          Differentiator 1: Student Success Digital Twin
+                        </h2>
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                        Telemetry visualization mapping student performance, score, and risk classification across 2D visual dimensions.
+                      </span>
+                    </div>
                   </div>
-                  <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
-                    Telemetry visualization mapping student performance, attendance, and risk classification across 2D visual dimensions.
-                  </span>
+
+                  <StudentDigitalTwin
+                    students={digitalTwinStudents.length > 0 ? digitalTwinStudents : cohortStudents}
+                    aggregations={digitalTwinAggregations}
+                    totalDatabaseRecords={summaryData.total_students ?? 0}
+                    isLoading={isLoadingDigitalTwin}
+                    mode={digitalTwinMode}
+                    onModeChange={setDigitalTwinMode}
+                    isDarkMode={isDarkMode}
+                    onStudentSelect={(st) => setSelectedStudent(st)}
+                    activeRiskFilter={riskFilter}
+                    onRiskFilterChange={(risk) => {
+                      setRiskFilter(risk);
+                      setCurrentPage(1);
+                    }}
+                    currentMentor={mentorFilter}
+                    currentCohort={recordTypeFilter}
+                    onResetFilters={() => {
+                      setRiskFilter('ALL');
+                      setAcademicRiskFilter('ALL');
+                      setPlacementRiskFilter('ALL');
+                      setCurrentPage(1);
+                    }}
+                  />
                 </div>
-              </div>
 
-              <StudentDigitalTwin
-                students={digitalTwinStudents.length > 0 ? digitalTwinStudents : cohortStudents}
-                aggregations={digitalTwinAggregations}
-                totalDatabaseRecords={summaryData.total_students ?? 0}
-                isLoading={isLoadingDigitalTwin}
-                mode={digitalTwinMode}
-                onModeChange={setDigitalTwinMode}
-                isDarkMode={isDarkMode}
-                onStudentSelect={(st) => setSelectedStudent(st)}
-                activeRiskFilter={riskFilter}
-                onRiskFilterChange={(risk) => {
-                  setRiskFilter(risk);
-                  setCurrentPage(1);
-                }}
-                currentMentor={mentorFilter}
-                currentCohort={recordTypeFilter}
-                onResetFilters={() => {
-                  setRiskFilter('ALL');
-                  setAcademicRiskFilter('ALL');
-                  setPlacementRiskFilter('ALL');
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
-
-            {/* ===================================================================
+                {/* ===================================================================
                 DIFFERENTIATOR 2: DECOUPLED RISK INTELLIGENCE MATRIX
                 =================================================================== */}
-            <div
-              id="decoupled-risk-section"
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                padding: '1.5rem',
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Layers size={20} style={{ color: '#8B5CF6' }} />
-                    <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                      Differentiator 2: Decoupled Risk Intelligence Matrix
-                    </h2>
-                  </div>
-                  <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
-                    Separating Academic Risk (Backlogs, Attendance, Exam GPA) from Placement Risk (Coding, DSA, Aptitude).
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-                {/* Quadrant 1: Star Performers */}
                 <div
-                  onClick={() => { setAcademicRiskFilter('LOW'); setPlacementRiskFilter('LOW'); setCurrentPage(1); }}
+                  id="decoupled-risk-section"
                   style={{
-                    padding: '1.25rem',
-                    borderRadius: '12px',
-                    backgroundColor: academicRiskFilter === 'LOW' && placementRiskFilter === 'LOW' ? '#ECFDF5' : isDarkMode ? '#0F172A' : '#F8FAFC',
-                    border: '1px solid #10B981',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    padding: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+                    marginBottom: '1.75rem',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#059669' }}>
-                      🌟 Star Tier-1 Candidates
-                    </span>
-                    <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#D1FAE5', color: '#065F46' }}>
-                      Low / Low
-                    </span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Layers size={20} style={{ color: '#8B5CF6' }} />
+                        <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                          Differentiator 2: Decoupled Risk Intelligence Matrix
+                        </h2>
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                        Separating Academic Risk (Backlogs, Attendance, Exam GPA) from Placement Risk (Coding, DSA, Aptitude).
+                      </span>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
-                    High academic standing and ready for corporate technical interviews. Zero remediation required.
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                    {/* Quadrant 1: Star Performers */}
+                    <div
+                      onClick={() => { setAcademicRiskFilter('LOW'); setPlacementRiskFilter('LOW'); setCurrentPage(1); }}
+                      style={{
+                        padding: '1.25rem',
+                        borderRadius: '12px',
+                        backgroundColor: academicRiskFilter === 'LOW' && placementRiskFilter === 'LOW' ? '#ECFDF5' : isDarkMode ? '#0F172A' : '#F8FAFC',
+                        border: '1px solid #10B981',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#059669' }}>
+                          🌟 Star Tier-1 Candidates
+                        </span>
+                        <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#D1FAE5', color: '#065F46' }}>
+                          Low / Low
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
+                        High academic standing and ready for corporate technical interviews. Zero remediation required.
+                      </div>
+                    </div>
+
+                    {/* Quadrant 2: High Academic / Low Placement */}
+                    <div
+                      onClick={() => { setAcademicRiskFilter('HIGH'); setPlacementRiskFilter('LOW'); setCurrentPage(1); }}
+                      style={{
+                        padding: '1.25rem',
+                        borderRadius: '12px',
+                        backgroundColor: academicRiskFilter === 'HIGH' && placementRiskFilter === 'LOW' ? '#FFFBEB' : isDarkMode ? '#0F172A' : '#F8FAFC',
+                        border: '1px solid #F59E0B',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#D97706' }}>
+                          ⚡ Coding Wizards (Arrear Risk)
+                        </span>
+                        <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#FEF3C7', color: '#92400E' }}>
+                          High Acad / Low Plac
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
+                        Exceptional DSA & hackathon proficiency but failing attendance or core theory subjects.
+                      </div>
+                    </div>
+
+                    {/* Quadrant 3: Low Academic / High Placement (Skill Gap) */}
+                    <div
+                      onClick={() => { setAcademicRiskFilter('LOW'); setPlacementRiskFilter('HIGH'); setCurrentPage(1); }}
+                      style={{
+                        padding: '1.25rem',
+                        borderRadius: '12px',
+                        backgroundColor: academicRiskFilter === 'LOW' && placementRiskFilter === 'HIGH' ? '#EFF6FF' : isDarkMode ? '#0F172A' : '#F8FAFC',
+                        border: '1px solid #1E6BFF',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#1E6BFF' }}>
+                          🎯 Exam Toppers (Skill Gap)
+                        </span>
+                        <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#DBEAFE', color: '#1E40AF' }}>
+                          Low Acad / High Plac
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
+                        High CGPA (8.0+) but deficient in DSA, coding speed, and communication. Prime bootcamp targets.
+                      </div>
+                    </div>
+
+                    {/* Quadrant 4: Critical Dual-Risk */}
+                    <div
+                      onClick={() => { setAcademicRiskFilter('HIGH'); setPlacementRiskFilter('HIGH'); setCurrentPage(1); }}
+                      style={{
+                        padding: '1.25rem',
+                        borderRadius: '12px',
+                        backgroundColor: academicRiskFilter === 'HIGH' && placementRiskFilter === 'HIGH' ? '#FEF2F2' : isDarkMode ? '#0F172A' : '#F8FAFC',
+                        border: '1px solid #EF4444',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#DC2626' }}>
+                          🚨 Critical Dual-Risk Cohort
+                        </span>
+                        <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#FEE2E2', color: '#991B1B' }}>
+                          High / High
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
+                        Facing probation and unplaced. Requires immediate mandatory mentor assignment and attendance recovery.
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Quadrant 2: High Academic / Low Placement */}
-                <div
-                  onClick={() => { setAcademicRiskFilter('HIGH'); setPlacementRiskFilter('LOW'); setCurrentPage(1); }}
-                  style={{
-                    padding: '1.25rem',
-                    borderRadius: '12px',
-                    backgroundColor: academicRiskFilter === 'HIGH' && placementRiskFilter === 'LOW' ? '#FFFBEB' : isDarkMode ? '#0F172A' : '#F8FAFC',
-                    border: '1px solid #F59E0B',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#D97706' }}>
-                      ⚡ Coding Wizards (Arrear Risk)
-                    </span>
-                    <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#FEF3C7', color: '#92400E' }}>
-                      High Acad / Low Plac
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
-                    Exceptional DSA & hackathon proficiency but failing attendance or core theory subjects.
-                  </div>
-                </div>
-
-                {/* Quadrant 3: Low Academic / High Placement (Skill Gap) */}
-                <div
-                  onClick={() => { setAcademicRiskFilter('LOW'); setPlacementRiskFilter('HIGH'); setCurrentPage(1); }}
-                  style={{
-                    padding: '1.25rem',
-                    borderRadius: '12px',
-                    backgroundColor: academicRiskFilter === 'LOW' && placementRiskFilter === 'HIGH' ? '#EFF6FF' : isDarkMode ? '#0F172A' : '#F8FAFC',
-                    border: '1px solid #1E6BFF',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#1E6BFF' }}>
-                      🎯 Exam Toppers (Skill Gap)
-                    </span>
-                    <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#DBEAFE', color: '#1E40AF' }}>
-                      Low Acad / High Plac
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
-                    High CGPA (8.0+) but deficient in DSA, coding speed, and communication. Prime bootcamp targets.
-                  </div>
-                </div>
-
-                {/* Quadrant 4: Critical Dual-Risk */}
-                <div
-                  onClick={() => { setAcademicRiskFilter('HIGH'); setPlacementRiskFilter('HIGH'); setCurrentPage(1); }}
-                  style={{
-                    padding: '1.25rem',
-                    borderRadius: '12px',
-                    backgroundColor: academicRiskFilter === 'HIGH' && placementRiskFilter === 'HIGH' ? '#FEF2F2' : isDarkMode ? '#0F172A' : '#F8FAFC',
-                    border: '1px solid #EF4444',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#DC2626' }}>
-                      🚨 Critical Dual-Risk Cohort
-                    </span>
-                    <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#FEE2E2', color: '#991B1B' }}>
-                      High / High
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
-                    Facing probation and unplaced. Requires immediate mandatory mentor assignment and attendance recovery.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ===================================================================
+                {/* ===================================================================
                 DIFFERENTIATOR 3: INTERVENTION IMPACT SIMULATOR
                 =================================================================== */}
-            <div
-              id="intervention-simulator-section"
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                padding: '1.5rem',
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Sliders size={20} style={{ color: '#F97316' }} />
-                    <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                      Differentiator 3: Intervention Impact Simulator
-                    </h2>
-                  </div>
-                  <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
-                    Resource-constrained cohort modeling with dynamic ROI calculation.
-                  </span>
-                </div>
-                <button
-                  onClick={handleRunSimulation}
-                  disabled={isSimulating}
+                <div
+                  id="intervention-simulator-section"
                   style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    backgroundColor: '#F97316',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: isSimulating ? 'not-allowed' : 'pointer',
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    padding: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+                    marginBottom: '1.75rem',
                   }}
                 >
-                  {isSimulating ? 'Simulating...' : 'Recalculate Projections ⟳'}
-                </button>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem', marginBottom: '1.25rem' }}>
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
-                    <span>Attendance Remedial Campaign:</span>
-                    <strong>+{simAttendanceBoost}%</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Sliders size={20} style={{ color: '#F97316' }} />
+                        <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                          Differentiator 3: Intervention Impact Simulator
+                        </h2>
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                        Resource-constrained cohort modeling with dynamic ROI calculation.
+                      </span>
+                    </div>
+                    <button
+                      onClick={handleRunSimulation}
+                      disabled={isSimulating}
+                      style={{
+                        padding: '8px 16px',
+                        borderRadius: '8px',
+                        backgroundColor: '#F97316',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: isSimulating ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {isSimulating ? 'Simulating...' : 'Recalculate Projections ⟳'}
+                    </button>
                   </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="20"
-                    step="1"
-                    value={simAttendanceBoost}
-                    onChange={(e) => setSimAttendanceBoost(parseFloat(e.target.value))}
-                    style={{ width: '100%', accentColor: '#F97316' }}
-                  />
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem', marginBottom: '1.25rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
+                        <span>Attendance Remedial Campaign:</span>
+                        <strong>+{simAttendanceBoost}%</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="20"
+                        step="1"
+                        value={simAttendanceBoost}
+                        onChange={(e) => setSimAttendanceBoost(parseFloat(e.target.value))}
+                        style={{ width: '100%', accentColor: '#F97316' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
+                        <span>DSA & Coding Bootcamps:</span>
+                        <strong>+{simDsaBoost} pts</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="3.0"
+                        step="0.1"
+                        value={simDsaBoost}
+                        onChange={(e) => setSimDsaBoost(parseFloat(e.target.value))}
+                        style={{ width: '100%', accentColor: '#F97316' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
+                        <span>LMS Engagement Drive:</span>
+                        <strong>+{simLmsBoost}%</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="30"
+                        step="2"
+                        value={simLmsBoost}
+                        onChange={(e) => setSimLmsBoost(parseFloat(e.target.value))}
+                        style={{ width: '100%', accentColor: '#F97316' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
+                        <span>Faculty Mentor Slots:</span>
+                        <strong>{simMentorCapacity} Students</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="10"
+                        max="100"
+                        step="5"
+                        value={simMentorCapacity}
+                        onChange={(e) => setSimMentorCapacity(parseInt(e.target.value, 10))}
+                        style={{ width: '100%', accentColor: '#F97316' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Simulation Projected Impact Cards */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                      gap: '1rem',
+                      padding: '1.25rem',
+                      borderRadius: '12px',
+                      backgroundColor: isDarkMode ? '#0F172A' : '#FFF7ED',
+                      border: '1px solid #FFEDD5',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#9A3412', fontWeight: 600 }}>Students Rescued</div>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#EA580C' }}>
+                        {simResults.students_rescued_count} Students
+                      </div>
+                      <div style={{ fontSize: '0.70rem', color: '#64748B' }}>De-risked from Academic & Placement Failure</div>
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#9A3412', fontWeight: 600 }}>Projected Readiness Gain</div>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10B981' }}>
+                        +{simResults.readiness_improvement_pct}%
+                      </div>
+                      <div style={{ fontSize: '0.70rem', color: '#64748B' }}>In Corporate Eligibility Conversion</div>
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#9A3412', fontWeight: 600 }}>Cohort Avg Score Delta</div>
+                      <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#1E6BFF' }}>
+                        +{simResults.score_improvement} pts
+                      </div>
+                      <div style={{ fontSize: '0.70rem', color: '#64748B' }}>Across 6 Weighted Success Dimensions</div>
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
-                    <span>DSA & Coding Bootcamps:</span>
-                    <strong>+{simDsaBoost} pts</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="3.0"
-                    step="0.1"
-                    value={simDsaBoost}
-                    onChange={(e) => setSimDsaBoost(parseFloat(e.target.value))}
-                    style={{ width: '100%', accentColor: '#F97316' }}
-                  />
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
-                    <span>LMS Engagement Drive:</span>
-                    <strong>+{simLmsBoost}%</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="30"
-                    step="2"
-                    value={simLmsBoost}
-                    onChange={(e) => setSimLmsBoost(parseFloat(e.target.value))}
-                    style={{ width: '100%', accentColor: '#F97316' }}
-                  />
-                </div>
-
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.80rem', fontWeight: 600, marginBottom: '4px' }}>
-                    <span>Faculty Mentor Slots:</span>
-                    <strong>{simMentorCapacity} Students</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="100"
-                    step="5"
-                    value={simMentorCapacity}
-                    onChange={(e) => setSimMentorCapacity(parseInt(e.target.value, 10))}
-                    style={{ width: '100%', accentColor: '#F97316' }}
-                  />
-                </div>
-              </div>
-
-              {/* Simulation Projected Impact Cards */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: '1rem',
-                  padding: '1.25rem',
-                  borderRadius: '12px',
-                  backgroundColor: isDarkMode ? '#0F172A' : '#FFF7ED',
-                  border: '1px solid #FFEDD5',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '0.72rem', color: '#9A3412', fontWeight: 600 }}>Students Rescued</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#EA580C' }}>
-                    {simResults.students_rescued_count} Students
-                  </div>
-                  <div style={{ fontSize: '0.70rem', color: '#64748B' }}>De-risked from Academic & Placement Failure</div>
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '0.72rem', color: '#9A3412', fontWeight: 600 }}>Projected Readiness Gain</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10B981' }}>
-                    +{simResults.readiness_improvement_pct}%
-                  </div>
-                  <div style={{ fontSize: '0.70rem', color: '#64748B' }}>In Corporate Eligibility Conversion</div>
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '0.72rem', color: '#9A3412', fontWeight: 600 }}>Cohort Avg Score Delta</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#1E6BFF' }}>
-                    +{simResults.score_improvement} pts
-                  </div>
-                  <div style={{ fontSize: '0.70rem', color: '#64748B' }}>Across 6 Weighted Success Dimensions</div>
-                </div>
-              </div>
-            </div>
-
-            {/* ===================================================================
+                {/* ===================================================================
                 DIFFERENTIATOR 4: EXPLAINABLE SUCCESS SCORE ARCHITECTURE
                 =================================================================== */}
-            <div
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                padding: '1.5rem',
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
-                <CheckCircle2 size={20} style={{ color: '#10B981' }} />
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                  Differentiator 4: Explainable Student Success Score (0–100)
-                </h2>
-              </div>
-              <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, marginBottom: '1rem' }}>
-                No black boxes: Every student's score is a mathematically provable composite of 6 educational dimensions.
-              </p>
+                <div
+                  style={{
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    padding: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+                    marginBottom: '1.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+                    <CheckCircle2 size={20} style={{ color: '#10B981' }} />
+                    <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                      Differentiator 4: Explainable Student Score (0–100)
+                    </h2>
+                  </div>
+                  <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, marginBottom: '1rem' }}>
+                    No black boxes: Every student's score is a mathematically provable composite of 6 educational dimensions.
+                  </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
-                {[
-                  { name: 'Academic Foundation', weight: '35%', desc: 'CGPA & Backlog penalty' },
-                  { name: 'Placement Readiness', weight: '20%', desc: 'DSA, Aptitude, Coding Speed' },
-                  { name: 'Attendance & Diligence', weight: '15%', desc: 'Class attendance velocity' },
-                  { name: 'LMS Course Velocity', weight: '12%', desc: 'Assignment completion rate' },
-                  { name: 'Technical Depth', weight: '10%', desc: 'System design & communication' },
-                  { name: 'Applied Innovation', weight: '8%', desc: 'Hackathons & certifications' },
-                ].map((dim) => (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+                    {[
+                      { name: 'Academic Foundation', weight: '35%', desc: 'CGPA & Backlog penalty' },
+                      { name: 'Placement Readiness', weight: '20%', desc: 'DSA, Aptitude, Coding Speed' },
+                      { name: 'Attendance & Diligence', weight: '15%', desc: 'Class attendance velocity' },
+                      { name: 'LMS Course Velocity', weight: '12%', desc: 'Assignment completion rate' },
+                      { name: 'Technical Depth', weight: '10%', desc: 'System design & communication' },
+                      { name: 'Applied Innovation', weight: '8%', desc: 'Hackathons & certifications' },
+                    ].map((dim) => (
+                      <div
+                        key={dim.name}
+                        style={{
+                          padding: '1rem',
+                          borderRadius: '10px',
+                          backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                          <strong style={{ fontSize: '0.82rem' }}>{dim.name}</strong>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1E6BFF' }}>{dim.weight}</span>
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{dim.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* ===================================================================
+                DIFFERENTIATOR 5: GUIDED AT-RISK RECOVERY DEMO
+                =================================================================== */}
+                <div
+                  id="walkthrough-section"
+                  style={{
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: '2px solid #3B82F6',
+                    padding: '1.5rem',
+                    boxShadow: '0 4px 20px rgba(59, 130, 246, 0.1)',
+                    marginBottom: '1.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Sparkles size={20} style={{ color: '#3B82F6' }} />
+                      <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                        Differentiator 5: Guided At-Risk Recovery Walkthrough
+                      </h2>
+                    </div>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, padding: '3px 10px', borderRadius: '9999px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
+                      Step {walkthroughStep} of 5
+                    </span>
+                  </div>
+
+                  {/* 5-Step Progress Indicators */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '1.25rem' }}>
+                    {[
+                      { num: 1, title: '1. Detect At-Risk' },
+                      { num: 2, title: '2. Root Diagnosis' },
+                      { num: 3, title: '3. Assign Mentor' },
+                      { num: 4, title: '4. Prescribe Tasks' },
+                      { num: 5, title: '5. Projected Recovery' },
+                    ].map((st) => (
+                      <button
+                        key={st.num}
+                        onClick={() => setWalkthroughStep(st.num)}
+                        style={{
+                          padding: '8px 4px',
+                          borderRadius: '8px',
+                          border: walkthroughStep === st.num ? '2px solid #1E6BFF' : '1px solid #E2E8F0',
+                          backgroundColor: walkthroughStep === st.num ? '#EFF6FF' : 'transparent',
+                          color: walkthroughStep === st.num ? '#1E6BFF' : '#64748B',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {st.title}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Step Detail Content */}
                   <div
-                    key={dim.name}
                     style={{
-                      padding: '1rem',
-                      borderRadius: '10px',
+                      padding: '1.25rem',
+                      borderRadius: '12px',
                       backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
                       border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <strong style={{ fontSize: '0.82rem' }}>{dim.name}</strong>
-                      <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1E6BFF' }}>{dim.weight}</span>
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{dim.desc}</div>
+                    {walkthroughStep === 1 && (
+                      <div>
+                        <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#EF4444' }}>
+                          Step 1: Early At-Risk Detection (Student: Rajesh Kumar, STU-2024-001)
+                        </h3>
+                        <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                          The early warning engine flagged <strong>Rajesh Kumar (CSE)</strong> with a Score of <strong>51.4 / 100</strong> and <strong>High Academic Risk</strong> probability of 0.78.
+                        </p>
+                      </div>
+                    )}
+                    {walkthroughStep === 2 && (
+                      <div>
+                        <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#F59E0B' }}>
+                          Step 2: Transparent Driver Diagnosis
+                        </h3>
+                        <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                          Identified Risk Drivers: Attendance shortage (<strong>68.0%</strong> &lt; 75.0% threshold), <strong>2 active arrears/backlogs</strong>, and DSA proficiency gap (score: 4.2 / 10).
+                        </p>
+                      </div>
+                    )}
+                    {walkthroughStep === 3 && (
+                      <div>
+                        <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#1E6BFF' }}>
+                          Step 3: Governance & Mentor Allocation
+                        </h3>
+                        <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                          Assigned to <strong>Prof. Rajesh Kumar (CSE Department Head)</strong> with automated calendar notification and weekly check-in mandates.
+                        </p>
+                      </div>
+                    )}
+                    {walkthroughStep === 4 && (
+                      <div>
+                        <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#8B5CF6' }}>
+                          Step 4: Targeted Prescriptive Interventions
+                        </h3>
+                        <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                          Active interventions created: "Urgent Attendance Counseling & Arrears Remedial" + "Complete LeetCode Top 50 Practice Set" (Status: OPEN).
+                        </p>
+                      </div>
+                    )}
+                    {walkthroughStep === 5 && (
+                      <div>
+                        <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#10B981' }}>
+                          Step 5: Simulated Recovery Trajectory
+                        </h3>
+                        <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+                          Upon attending 4 remedial classes (+14% attendance) and completing the DSA bootcamp (+2.5 pts), projected score climbs from <strong>51.4 → 74.8</strong>, moving the student safely to <strong>Good Standing / Placement Ready</strong>.
+                        </p>
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* ===================================================================
-                DIFFERENTIATOR 5: GUIDED AT-RISK RECOVERY DEMO
-                =================================================================== */}
-            <div
-              id="walkthrough-section"
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: '2px solid #3B82F6',
-                padding: '1.5rem',
-                boxShadow: '0 4px 20px rgba(59, 130, 246, 0.1)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Sparkles size={20} style={{ color: '#3B82F6' }} />
-                  <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                    Differentiator 5: Guided At-Risk Recovery Walkthrough
-                  </h2>
                 </div>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, padding: '3px 10px', borderRadius: '9999px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
-                  Step {walkthroughStep} of 5
-                </span>
-              </div>
 
-              {/* 5-Step Progress Indicators */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '1.25rem' }}>
-                {[
-                  { num: 1, title: '1. Detect At-Risk' },
-                  { num: 2, title: '2. Root Diagnosis' },
-                  { num: 3, title: '3. Assign Mentor' },
-                  { num: 4, title: '4. Prescribe Tasks' },
-                  { num: 5, title: '5. Projected Recovery' },
-                ].map((st) => (
-                  <button
-                    key={st.num}
-                    onClick={() => setWalkthroughStep(st.num)}
-                    style={{
-                      padding: '8px 4px',
-                      borderRadius: '8px',
-                      border: walkthroughStep === st.num ? '2px solid #1E6BFF' : '1px solid #E2E8F0',
-                      backgroundColor: walkthroughStep === st.num ? '#EFF6FF' : 'transparent',
-                      color: walkthroughStep === st.num ? '#1E6BFF' : '#64748B',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {st.title}
-                  </button>
-                ))}
-              </div>
-
-              {/* Step Detail Content */}
-              <div
-                style={{
-                  padding: '1.25rem',
-                  borderRadius: '12px',
-                  backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-                  border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                }}
-              >
-                {walkthroughStep === 1 && (
-                  <div>
-                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#EF4444' }}>
-                      Step 1: Early At-Risk Detection (Student: Rajesh Kumar, STU-2024-001)
-                    </h3>
-                    <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-                      The early warning engine flagged <strong>Rajesh Kumar (CSE)</strong> with a Success Score of <strong>51.4 / 100</strong> and <strong>High Academic Risk</strong> probability of 0.78.
-                    </p>
-                  </div>
-                )}
-                {walkthroughStep === 2 && (
-                  <div>
-                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#F59E0B' }}>
-                      Step 2: Transparent Driver Diagnosis
-                    </h3>
-                    <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-                      Identified Risk Drivers: Attendance shortage (<strong>68.0%</strong> &lt; 75.0% threshold), <strong>2 active arrears/backlogs</strong>, and DSA proficiency gap (score: 4.2 / 10).
-                    </p>
-                  </div>
-                )}
-                {walkthroughStep === 3 && (
-                  <div>
-                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#1E6BFF' }}>
-                      Step 3: Governance & Mentor Allocation
-                    </h3>
-                    <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-                      Assigned to <strong>Prof. Rajesh Kumar (CSE Department Head)</strong> with automated calendar notification and weekly check-in mandates.
-                    </p>
-                  </div>
-                )}
-                {walkthroughStep === 4 && (
-                  <div>
-                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#8B5CF6' }}>
-                      Step 4: Targeted Prescriptive Interventions
-                    </h3>
-                    <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-                      Active interventions created: "Urgent Attendance Counseling & Arrears Remedial" + "Complete LeetCode Top 50 Practice Set" (Status: OPEN).
-                    </p>
-                  </div>
-                )}
-                {walkthroughStep === 5 && (
-                  <div>
-                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, margin: '0 0 6px 0', color: '#10B981' }}>
-                      Step 5: Simulated Recovery Trajectory
-                    </h3>
-                    <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-                      Upon attending 4 remedial classes (+14% attendance) and completing the DSA bootcamp (+2.5 pts), projected success score climbs from <strong>51.4 → 74.8</strong>, moving the student safely to <strong>Good Standing / Placement Ready</strong>.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* ===================================================================
+                {/* ===================================================================
                 SECTION C: COMPLETE STUDENT DIRECTORY & ROSTER EXPLORER
                 =================================================================== */}
-            <div
-              id="student-directory-section"
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                padding: '1.5rem',
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-                <div>
-                  <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-                    Student Directory & Analytics Roster
-                  </h2>
-                  <span style={{ fontSize: '0.80rem', color: '#64748B' }}>
-                    Displaying {totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()} of {totalRecords.toLocaleString()} Student Records · Page {currentPage} of {totalPages.toLocaleString()} · {(summaryData.total_students ?? 0).toLocaleString()} Total in Database
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    onClick={() => setAddStudentModalOpen(true)}
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: '#1E6BFF',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    + Enroll Student
-                  </button>
-                  <button
-                    onClick={() => setAddFacultyModalOpen(true)}
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: '#8B5CF6',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    + Enroll Faculty
-                  </button>
-                  <button
-                    onClick={() => setAddPlacementOfficerModalOpen(true)}
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: '#D97706',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    + Enroll Placement Officer
-                  </button>
-                  <button
-                    onClick={handleExportCSV}
-                    disabled={isExporting}
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
-                      color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                      border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: isExporting ? 'wait' : 'pointer',
-                      opacity: isExporting ? 0.7 : 1,
-                    }}
-                  >
-                    {isExporting ? 'Exporting...' : 'Export CSV'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Multi-Domain Filters */}
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.25rem' }}>
-                <select
-                  value={deptFilter}
-                  onChange={(e) => { setDeptFilter(e.target.value); setCurrentPage(1); }}
+                <div
+                  id="student-directory-section"
                   style={{
-                    padding: '6px 10px',
-                    borderRadius: '8px',
-                    fontSize: '0.80rem',
-                    border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                    backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-                    color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    padding: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+                    marginBottom: '1.75rem',
                   }}
                 >
-                  <option value="ALL">All Departments</option>
-                  <option value="Computer Science">Computer Science & Engineering</option>
-                  <option value="Electronics">Electronics & Communication</option>
-                  <option value="Information Technology">Information Technology</option>
-                  <option value="Mechanical">Mechanical Engineering</option>
-                  <option value="Civil">Civil Engineering</option>
-                  <option value="Electrical">Electrical & Electronics</option>
-                </select>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+                    <div>
+                      <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
+                        Student Directory & Analytics Roster
+                      </h2>
+                      <span style={{ fontSize: '0.80rem', color: '#64748B' }}>
+                        Displaying {totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()} of {totalRecords.toLocaleString()} Student Records · Page {currentPage} of {totalPages.toLocaleString()} · {(summaryData.total_students ?? 0).toLocaleString()} Total in Database
+                      </span>
+                    </div>
 
-                <select
-                  value={riskFilter}
-                  onChange={(e) => { setRiskFilter(e.target.value); setCurrentPage(1); }}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '8px',
-                    fontSize: '0.80rem',
-                    border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                    backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-                    color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                  }}
-                >
-                  <option value="ALL">All Risk Bands</option>
-                  <option value="HIGH">High Risk</option>
-                  <option value="MEDIUM">Medium Risk</option>
-                  <option value="LOW">Low Risk</option>
-                </select>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button
+                        onClick={() => setAddStudentModalOpen(true)}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          backgroundColor: '#1E6BFF',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + Enroll Student
+                      </button>
+                      <button
+                        onClick={() => setAddFacultyModalOpen(true)}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          backgroundColor: '#8B5CF6',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + Enroll Faculty
+                      </button>
+                      <button
+                        onClick={() => setAddPlacementOfficerModalOpen(true)}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          backgroundColor: '#D97706',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + Enroll Placement Officer
+                      </button>
+                      <button
+                        onClick={handleExportCSV}
+                        disabled={isExporting}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
+                          color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: isExporting ? 'wait' : 'pointer',
+                          opacity: isExporting ? 0.7 : 1,
+                        }}
+                      >
+                        {isExporting ? 'Exporting...' : 'Export CSV'}
+                      </button>
+                    </div>
+                  </div>
 
-                <select
-                  value={attendanceRangeFilter}
-                  onChange={(e) => { setAttendanceRangeFilter(e.target.value); setCurrentPage(1); }}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '8px',
-                    fontSize: '0.80rem',
-                    border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                    backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-                    color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                  }}
-                >
-                  <option value="ALL">All Attendance</option>
-                  <option value="<75">&lt; 75% (Shortage)</option>
-                  <option value="75-85">75% – 85%</option>
-                  <option value=">85">&gt; 85% (Optimal)</option>
-                </select>
-
-                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '0.78rem', color: '#64748B' }}>Sort:</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    style={{
-                      padding: '5px 8px',
-                      borderRadius: '6px',
-                      fontSize: '0.78rem',
-                      border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                      backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-                      color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                    }}
-                  >
-                    <option value="success_score">Success Score</option>
-                    <option value="cgpa">CGPA</option>
-                    <option value="attendance">Attendance</option>
-                    <option value="backlogs">Backlogs</option>
-                  </select>
-                  <button
-                    onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    style={{
-                      padding: '5px 8px',
-                      borderRadius: '6px',
-                      fontSize: '0.78rem',
-                      border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                      backgroundColor: 'transparent',
-                      cursor: 'pointer',
-                      color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                    }}
-                  >
-                    {sortOrder === 'desc' ? '▼ Desc' : '▲ Asc'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Student Table */}
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
-                  <thead>
-                    <tr style={{ borderBottom: `2px solid ${isDarkMode ? '#334155' : '#F1F5F9'}`, textAlign: 'left', color: '#64748B' }}>
-                      <th style={{ padding: '10px 8px' }}>Student</th>
-                      <th style={{ padding: '10px 8px' }}>Provenance</th>
-                      <th style={{ padding: '10px 8px' }}>Department</th>
-                      <th style={{ padding: '10px 8px' }}>CGPA</th>
-                      <th style={{ padding: '10px 8px' }}>Attendance</th>
-                      <th style={{ padding: '10px 8px' }}>Score</th>
-                      <th style={{ padding: '10px 8px' }}>Academic Risk</th>
-                      <th style={{ padding: '10px 8px' }}>Placement Risk</th>
-                      <th style={{ padding: '10px 8px' }}>Assigned Mentor</th>
-                      <th style={{ padding: '10px 8px', textAlign: 'right' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {isLoadingStudents ? (
-                      <tr>
-                        <td colSpan="10" style={{ padding: '2rem', textAlign: 'center', color: '#94A3B8' }}>
-                          Loading student intelligence telemetry...
-                        </td>
-                      </tr>
-                    ) : cohortStudents.length === 0 ? (
-                      <tr>
-                        <td colSpan="10" style={{ padding: '2rem', textAlign: 'center', color: '#94A3B8' }}>
-                          No student records matching current filters.
-                        </td>
-                      </tr>
-                    ) : (
-                      cohortStudents.map((s) => (
-                        <tr
-                          key={s.id}
-                          style={{
-                            borderBottom: `1px solid ${isDarkMode ? '#334155' : '#F8FAFC'}`,
-                            backgroundColor: selectedStudent?.id === s.id ? (isDarkMode ? '#0F172A' : '#EFF6FF') : 'transparent',
-                          }}
-                        >
-                          <td style={{ padding: '12px 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <StudentAvatar
-                              src={s.avatar}
-                              name={s.name}
-                              id={s.id}
-                              size={30}
-                            />
-                            <div>
-                              <div style={{ fontWeight: 700 }}>{s.name}</div>
-                              <div style={{ fontSize: '0.70rem', color: '#94A3B8' }}>{s.id}</div>
-                            </div>
-                          </td>
-
-                          {/* Provenance Badge */}
-                          <td style={{ padding: '12px 8px' }}>
-                            <span
-                              style={{
-                                padding: '2px 8px',
-                                borderRadius: '9999px',
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                backgroundColor: s.recordType === 'verified_profile' ? '#ECFDF5' : '#F1F5F9',
-                                color: s.recordType === 'verified_profile' ? '#059669' : '#475569',
-                                border: `1px solid ${s.recordType === 'verified_profile' ? '#A7F3D0' : '#CBD5E1'}`,
-                              }}
-                            >
-                              {s.recordType === 'verified_profile' ? 'Verified (100%)' : 'Benchmark (94%)'}
-                            </span>
-                          </td>
-
-                          <td style={{ padding: '12px 8px', fontWeight: 600 }}>{s.department}</td>
-                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{s.cgpa}</td>
-                          <td style={{ padding: '12px 8px', color: s.attendance < 75 ? '#EF4444' : '#10B981', fontWeight: 600 }}>
-                            {s.attendance}%
-                          </td>
-                          <td style={{ padding: '12px 8px' }}>
-                            <span
-                              style={{
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontWeight: 700,
-                                fontSize: '0.74rem',
-                                backgroundColor: s.successScore >= 80 ? '#ECFDF5' : s.successScore >= 65 ? '#EFF6FF' : '#FEF2F2',
-                                color: s.successScore >= 80 ? '#059669' : s.successScore >= 65 ? '#1E6BFF' : '#DC2626',
-                              }}
-                            >
-                              {s.successScore}
-                            </span>
-                          </td>
-                          <td style={{ padding: '12px 8px' }}>
-                            <span
-                              style={{
-                                padding: '3px 8px',
-                                borderRadius: '9999px',
-                                fontSize: '0.70rem',
-                                fontWeight: 700,
-                                backgroundColor: s.academicRisk === 'HIGH' ? '#FEF2F2' : s.academicRisk === 'MEDIUM' ? '#FFFBEB' : '#ECFDF5',
-                                color: s.academicRisk === 'HIGH' ? '#DC2626' : s.academicRisk === 'MEDIUM' ? '#D97706' : '#059669',
-                              }}
-                            >
-                              {s.academicRisk}
-                            </span>
-                          </td>
-                          <td style={{ padding: '12px 8px' }}>
-                            <span
-                              style={{
-                                padding: '3px 8px',
-                                borderRadius: '9999px',
-                                fontSize: '0.70rem',
-                                fontWeight: 700,
-                                backgroundColor:
-                                  s.placementRisk === 'HIGH'
-                                    ? '#FEF2F2'
-                                    : s.placementRisk === 'MEDIUM'
-                                    ? '#FAF5FF'
-                                    : s.placementRisk === 'LOW'
-                                    ? '#ECFDF5'
-                                    : '#F1F5F9',
-                                color:
-                                  s.placementRisk === 'HIGH'
-                                    ? '#DC2626'
-                                    : s.placementRisk === 'MEDIUM'
-                                    ? '#7C3AED'
-                                    : s.placementRisk === 'LOW'
-                                    ? '#059669'
-                                    : '#64748B',
-                                border:
-                                  s.placementRisk === 'NOT_ASSESSED' || s.placementRisk === 'UNKNOWN'
-                                    ? '1px dashed #CBD5E1'
-                                    : 'none',
-                              }}
-                            >
-                              {s.placementRisk || 'NOT_ASSESSED'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '12px 8px' }}>
-                            <select
-                              value={s.assignedMentor || 'Prof. Rajesh Kumar'}
-                              onChange={(e) => handleAssignMentor(s.id, e.target.value)}
-                              style={{
-                                padding: '4px 6px',
-                                borderRadius: '6px',
-                                fontSize: '0.72rem',
-                                fontWeight: 600,
-                                backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
-                                color: isDarkMode ? '#F8FAFC' : '#0F172A',
-                                border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              {activeMentorsDisplay.map((m) => (
-                                <option key={m.id || m.name} value={m.name}>
-                                  {m.name}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td style={{ padding: '12px 8px', textAlign: 'right' }}>
-                            <button
-                              onClick={() => setSelectedStudent(s)}
-                              style={{
-                                padding: '4px 10px',
-                                borderRadius: '6px',
-                                backgroundColor: '#1E6BFF',
-                                color: '#FFFFFF',
-                                border: 'none',
-                                fontSize: '0.74rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              Inspect
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Directory Roster Pagination & Navigation Controls */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  marginTop: '1.25rem',
-                  paddingTop: '1rem',
-                  borderTop: `1px solid ${isDarkMode ? '#334155' : '#F1F5F9'}`,
-                  fontSize: '0.80rem',
-                  color: '#64748B',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>
-                    Showing <strong>{totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()}</strong> of <strong>{totalRecords.toLocaleString()}</strong> students
-                  </span>
-                  <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>•</span>
-                  <span style={{ fontSize: '0.74rem' }}>
-                    {rosterCounts.verified_profiles ?? 0} verified profiles · {(rosterCounts.anonymous_cohort ?? 0).toLocaleString()} benchmark records
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {/* Page Size Selector */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem' }}>
-                    <span>Rows:</span>
+                  {/* Multi-Domain Filters */}
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.25rem' }}>
                     <select
-                      value={pageSize}
-                      onChange={(e) => {
-                        setPageSize(Number(e.target.value));
-                        setCurrentPage(1);
-                      }}
+                      value={deptFilter}
+                      onChange={(e) => { setDeptFilter(e.target.value); setCurrentPage(1); }}
                       style={{
-                        padding: '3px 6px',
-                        borderRadius: '6px',
-                        fontSize: '0.74rem',
+                        padding: '6px 10px',
+                        borderRadius: '8px',
+                        fontSize: '0.80rem',
                         border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                        backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
+                        backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
                         color: isDarkMode ? '#FFFFFF' : '#0F172A',
                       }}
                     >
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
+                      <option value="ALL">All Departments</option>
+                      <option value="Computer Science">Computer Science & Engineering</option>
+                      <option value="Electronics">Electronics & Communication</option>
+                      <option value="Information Technology">Information Technology</option>
+                      <option value="Mechanical">Mechanical Engineering</option>
+                      <option value="Civil">Civil Engineering</option>
+                      <option value="Electrical">Electrical & Electronics</option>
                     </select>
-                  </div>
 
-                  {/* Previous Page Button */}
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1 || isLoadingStudents}
-                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                      backgroundColor: currentPage <= 1 ? (isDarkMode ? '#1E293B' : '#F1F5F9') : '#1E6BFF',
-                      color: currentPage <= 1 ? '#94A3B8' : '#FFFFFF',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    ◀ Prev
-                  </button>
-
-                  {/* Page Indicator */}
-                  <span style={{ fontSize: '0.76rem', fontWeight: 600, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
-                    Page {currentPage} of {totalPages.toLocaleString()}
-                  </span>
-
-                  {/* Next Page Button */}
-                  <button
-                    type="button"
-                    disabled={currentPage >= totalPages || isLoadingStudents}
-                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                      backgroundColor: currentPage >= totalPages ? (isDarkMode ? '#1E293B' : '#F1F5F9') : '#1E6BFF',
-                      color: currentPage >= totalPages ? '#94A3B8' : '#FFFFFF',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Next ▶
-                  </button>
-                </div>
-              </div>
-
-              {/* 360-DEGREE STUDENT DETAIL DRAWER */}
-              {selectedStudent && (
-                <div
-                  style={{
-                    marginTop: '1.5rem',
-                    padding: '1.5rem',
-                    borderRadius: '14px',
-                    backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
-                    border: '2px solid #1E6BFF',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <StudentAvatar
-                        src={selectedStudent.avatar}
-                        name={selectedStudent.name}
-                        id={selectedStudent.id}
-                        size={48}
-                      />
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>
-                            {selectedStudent.name}
-                          </h3>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#ECFDF5', color: '#065F46' }}>
-                            Data Completeness: {selectedStudent.dataCompleteness || 100}%
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
-                          Roll ID: <strong>{selectedStudent.id}</strong> • {selectedStudent.department} • Assigned to <strong>{selectedStudent.assignedMentor || 'Prof. Rajesh Kumar'}</strong>
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => setSelectedStudent(null)}
-                      style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: '1.2rem' }}
+                    <select
+                      value={sectionFilter}
+                      onChange={(e) => { setSectionFilter(e.target.value); setCurrentPage(1); }}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '8px',
+                        fontSize: '0.80rem',
+                        border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                        backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
+                        color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                      }}
                     >
-                      ✕
-                    </button>
+                      <option value="ALL">All 22 Sections</option>
+                      {Array.from({ length: 22 }, (_, i) => String(i + 1)).map((sec) => (
+                        <option key={sec} value={sec}>Section {sec}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={riskFilter}
+                      onChange={(e) => { setRiskFilter(e.target.value); setCurrentPage(1); }}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '8px',
+                        fontSize: '0.80rem',
+                        border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                        backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
+                        color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                      }}
+                    >
+                      <option value="ALL">All Risk Bands</option>
+                      <option value="HIGH">High Risk</option>
+                      <option value="MEDIUM">Medium Risk</option>
+                      <option value="LOW">Low Risk</option>
+                    </select>
+
+                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', color: '#64748B' }}>Sort:</span>
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: '6px',
+                          fontSize: '0.78rem',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
+                          color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                        }}
+                      >
+                        <option value="success_score">Score</option>
+                        <option value="cgpa">CGPA</option>
+                        <option value="backlogs">Backlogs</option>
+                      </select>
+                      <button
+                        onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: '6px',
+                          fontSize: '0.78rem',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: 'transparent',
+                          cursor: 'pointer',
+                          color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                        }}
+                      >
+                        {sortOrder === 'desc' ? '▼ Desc' : '▲ Asc'}
+                      </button>
+                    </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-                    <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', border: '1px solid #E2E8F0' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#64748B' }}>Success Score</div>
-                      <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1E6BFF' }}>{selectedStudent.successScore} / 100</div>
+                  {/* Student Table */}
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                      <thead>
+                        <tr style={{ borderBottom: `2px solid ${isDarkMode ? '#334155' : '#F1F5F9'}`, textAlign: 'left', color: '#64748B' }}>
+                          <th style={{ padding: '10px 8px' }}>Student</th>
+                          <th style={{ padding: '10px 8px' }}>Section</th>
+                          <th style={{ padding: '10px 8px' }}>Provenance</th>
+                          <th style={{ padding: '10px 8px' }}>Department</th>
+                          <th style={{ padding: '10px 8px' }}>CGPA</th>
+                          <th style={{ padding: '10px 8px' }}>Package (LPA)</th>
+                          <th style={{ padding: '10px 8px' }}>Score</th>
+                          <th style={{ padding: '10px 8px' }}>Academic Risk</th>
+                          <th style={{ padding: '10px 8px' }}>Placement Risk</th>
+                          <th style={{ padding: '10px 8px' }}>Assigned Mentor</th>
+                          <th style={{ padding: '10px 8px', textAlign: 'right' }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {isLoadingStudents ? (
+                          <tr>
+                            <td colSpan="11" style={{ padding: '2rem', textAlign: 'center', color: '#94A3B8' }}>
+                              Loading student intelligence telemetry...
+                            </td>
+                          </tr>
+                        ) : cohortStudents.length === 0 ? (
+                          <tr>
+                            <td colSpan="11" style={{ padding: '2rem', textAlign: 'center', color: '#94A3B8' }}>
+                              No student records matching current filters.
+                            </td>
+                          </tr>
+                        ) : (
+                          cohortStudents.map((s) => (
+                            <tr
+                              key={s.id}
+                              style={{
+                                borderBottom: `1px solid ${isDarkMode ? '#334155' : '#F8FAFC'}`,
+                                backgroundColor: selectedStudent?.id === s.id ? (isDarkMode ? '#0F172A' : '#EFF6FF') : 'transparent',
+                              }}
+                            >
+                              <td style={{ padding: '12px 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <StudentAvatar
+                                  src={s.avatar}
+                                  name={s.name}
+                                  id={s.id}
+                                  size={30}
+                                />
+                                <div>
+                                  <div style={{ fontWeight: 700 }}>{s.name}</div>
+                                  <div style={{ fontSize: '0.70rem', color: '#94A3B8' }}>{s.id}</div>
+                                </div>
+                              </td>
+
+                              <td style={{ padding: '12px 8px', fontWeight: 700, color: '#1E6BFF', whiteSpace: 'nowrap' }}>
+                                {s.section ? `Sec ${s.section}` : '—'}
+                              </td>
+
+                              {/* Provenance Badge */}
+                              <td style={{ padding: '12px 8px' }}>
+                                <span
+                                  style={{
+                                    padding: '2px 8px',
+                                    borderRadius: '9999px',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                    backgroundColor: s.recordType === 'verified_profile' ? '#ECFDF5' : '#F1F5F9',
+                                    color: s.recordType === 'verified_profile' ? '#059669' : '#475569',
+                                    border: `1px solid ${s.recordType === 'verified_profile' ? '#A7F3D0' : '#CBD5E1'}`,
+                                  }}
+                                >
+                                  {s.recordType === 'verified_profile' ? 'Verified' : 'Roster'}
+                                </span>
+                              </td>
+
+                              <td style={{ padding: '12px 8px', fontWeight: 600 }}>{s.department}</td>
+                              <td style={{ padding: '12px 8px', fontWeight: 700 }}>{s.cgpa != null ? Number(s.cgpa).toFixed(2) : '—'}</td>
+                              <td style={{ padding: '12px 8px', fontWeight: 700, color: '#7C3AED', whiteSpace: 'nowrap' }}>
+                                {s.packageTier?.package_lpa || '—'}
+                              </td>
+                              <td style={{ padding: '12px 8px' }}>
+                                <span
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '6px',
+                                    fontWeight: 700,
+                                    fontSize: '0.74rem',
+                                    backgroundColor: s.successScore >= 80 ? '#ECFDF5' : s.successScore >= 65 ? '#EFF6FF' : '#FEF2F2',
+                                    color: s.successScore >= 80 ? '#059669' : s.successScore >= 65 ? '#1E6BFF' : '#DC2626',
+                                  }}
+                                >
+                                  {s.successScore}
+                                </span>
+                              </td>
+                              <td style={{ padding: '12px 8px' }}>
+                                <span
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '9999px',
+                                    fontSize: '0.70rem',
+                                    fontWeight: 700,
+                                    backgroundColor: s.academicRisk === 'HIGH' ? '#FEF2F2' : s.academicRisk === 'MEDIUM' ? '#FFFBEB' : '#ECFDF5',
+                                    color: s.academicRisk === 'HIGH' ? '#DC2626' : s.academicRisk === 'MEDIUM' ? '#D97706' : '#059669',
+                                  }}
+                                >
+                                  {s.academicRisk}
+                                </span>
+                              </td>
+                              <td style={{ padding: '12px 8px' }}>
+                                <span
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '9999px',
+                                    fontSize: '0.70rem',
+                                    fontWeight: 700,
+                                    backgroundColor:
+                                      s.placementRisk === 'HIGH'
+                                        ? '#FEF2F2'
+                                        : s.placementRisk === 'MEDIUM'
+                                          ? '#FAF5FF'
+                                          : s.placementRisk === 'LOW'
+                                            ? '#ECFDF5'
+                                            : '#F1F5F9',
+                                    color:
+                                      s.placementRisk === 'HIGH'
+                                        ? '#DC2626'
+                                        : s.placementRisk === 'MEDIUM'
+                                          ? '#7C3AED'
+                                          : s.placementRisk === 'LOW'
+                                            ? '#059669'
+                                            : '#64748B',
+                                    border:
+                                      s.placementRisk === 'NOT_ASSESSED' || s.placementRisk === 'UNKNOWN'
+                                        ? '1px dashed #CBD5E1'
+                                        : 'none',
+                                  }}
+                                >
+                                  {s.placementRisk || 'NOT_ASSESSED'}
+                                </span>
+                              </td>
+                              <td style={{ padding: '12px 8px' }}>
+                                <select
+                                  value={s.assignedMentor || 'Prof. Rajesh Kumar'}
+                                  onChange={(e) => handleAssignMentor(s.id, e.target.value)}
+                                  style={{
+                                    padding: '4px 6px',
+                                    borderRadius: '6px',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 600,
+                                    backgroundColor: isDarkMode ? '#0F172A' : '#F1F5F9',
+                                    color: isDarkMode ? '#F8FAFC' : '#0F172A',
+                                    border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {activeMentorsDisplay.map((m) => (
+                                    <option key={m.id || m.name} value={m.name}>
+                                      {m.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td style={{ padding: '12px 8px', textAlign: 'right' }}>
+                                <button
+                                  onClick={() => setSelectedStudent(s)}
+                                  style={{
+                                    padding: '4px 10px',
+                                    borderRadius: '6px',
+                                    backgroundColor: '#1E6BFF',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    fontSize: '0.74rem',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Inspect
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Directory Roster Pagination & Navigation Controls */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '12px',
+                      marginTop: '1.25rem',
+                      paddingTop: '1rem',
+                      borderTop: `1px solid ${isDarkMode ? '#334155' : '#F1F5F9'}`,
+                      fontSize: '0.80rem',
+                      color: '#64748B',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span>
+                        Showing <strong>{totalRecords === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalRecords).toLocaleString()}</strong> of <strong>{totalRecords.toLocaleString()}</strong> students
+                      </span>
+                      <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>•</span>
+                      <span style={{ fontSize: '0.74rem' }}>
+                        {rosterCounts.verified_profiles ?? 0} verified profiles · {(rosterCounts.anonymous_cohort ?? 0).toLocaleString()} benchmark records
+                      </span>
                     </div>
-                    <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', border: '1px solid #E2E8F0' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#64748B' }}>CGPA & Backlogs</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>{selectedStudent.cgpa} CGPA • {selectedStudent.backlogs || 0} Backlogs</div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      {/* Page Size Selector */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem' }}>
+                        <span>Rows:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) => {
+                            setPageSize(Number(e.target.value));
+                            setCurrentPage(1);
+                          }}
+                          style={{
+                            padding: '3px 6px',
+                            borderRadius: '6px',
+                            fontSize: '0.74rem',
+                            border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                            backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
+                            color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                          }}
+                        >
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                        </select>
+                      </div>
+
+                      {/* Previous Page Button */}
+                      <button
+                        type="button"
+                        disabled={currentPage <= 1 || isLoadingStudents}
+                        onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: currentPage <= 1 ? (isDarkMode ? '#1E293B' : '#F1F5F9') : '#1E6BFF',
+                          color: currentPage <= 1 ? '#94A3B8' : '#FFFFFF',
+                          fontSize: '0.74rem',
+                          fontWeight: 600,
+                          cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        ◀ Prev
+                      </button>
+
+                      {/* Page Indicator */}
+                      <span style={{ fontSize: '0.76rem', fontWeight: 600, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
+                        Page {currentPage} of {totalPages.toLocaleString()}
+                      </span>
+
+                      {/* Next Page Button */}
+                      <button
+                        type="button"
+                        disabled={currentPage >= totalPages || isLoadingStudents}
+                        onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: currentPage >= totalPages ? (isDarkMode ? '#1E293B' : '#F1F5F9') : '#1E6BFF',
+                          color: currentPage >= totalPages ? '#94A3B8' : '#FFFFFF',
+                          fontSize: '0.74rem',
+                          fontWeight: 600,
+                          cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        Next ▶
+                      </button>
                     </div>
-                    <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', border: '1px solid #E2E8F0' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#64748B' }}>Attendance Rate</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 700, color: selectedStudent.attendance < 75 ? '#EF4444' : '#10B981' }}>
-                        {selectedStudent.attendance}%
+                  </div>
+
+                  {/* 360-DEGREE STUDENT DETAIL MODAL POPUP */}
+                  {selectedStudent && (
+                    <div
+                      onClick={() => setSelectedStudent(null)}
+                      style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+                        backdropFilter: 'blur(4px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '1.5rem',
+                        zIndex: 1000,
+                      }}
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          width: '100%',
+                          maxWidth: '720px',
+                          maxHeight: '90vh',
+                          overflowY: 'auto',
+                          padding: '1.75rem',
+                          borderRadius: '16px',
+                          backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
+                          color: isDarkMode ? '#F8FAFC' : '#0F172A',
+                          border: '2px solid #1E6BFF',
+                          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                            <StudentAvatar
+                              src={selectedStudent.avatar}
+                              name={selectedStudent.name}
+                              id={selectedStudent.id}
+                              size={52}
+                            />
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                                  {selectedStudent.name}
+                                </h3>
+                                {selectedStudent.section && (
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#EFF6FF', color: '#1E6BFF' }}>
+                                    Sec {selectedStudent.section}
+                                  </span>
+                                )}
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', backgroundColor: '#ECFDF5', color: '#065F46' }}>
+                                  Data Completeness: {selectedStudent.dataCompleteness || 100}%
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>
+                                Roll ID: <strong>{selectedStudent.id}</strong> • {selectedStudent.department} • Assigned to <strong>{selectedStudent.assignedMentor || 'Prof. Rajesh Kumar'}</strong>
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setSelectedStudent(null)}
+                            aria-label="Close student inspection modal"
+                            style={{
+                              background: isDarkMode ? '#1E293B' : '#F1F5F9',
+                              border: 'none',
+                              borderRadius: '8px',
+                              width: '32px',
+                              height: '32px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#64748B',
+                              cursor: 'pointer',
+                              fontSize: '1.1rem',
+                              fontWeight: 700,
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                          <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
+                            <div style={{ fontSize: '0.72rem', color: '#64748B', marginBottom: '4px' }}>Score</div>
+                            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#1E6BFF' }}>{selectedStudent.successScore} / 100</div>
+                          </div>
+                          <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
+                            <div style={{ fontSize: '0.72rem', color: '#64748B', marginBottom: '4px' }}>CGPA &amp; Backlogs</div>
+                            <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{selectedStudent.cgpa} CGPA • {selectedStudent.backlogs || 0} Backlogs</div>
+                          </div>
+                          <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
+                            <div style={{ fontSize: '0.72rem', color: '#64748B', marginBottom: '4px' }}>DSA &amp; Coding Speed</div>
+                            <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{selectedStudent.codingSkills || 7.0} / 10</div>
+                            {(selectedStudent.dsaScore != null || selectedStudent.aptitudeScore != null) && (
+                              <div style={{ fontSize: '0.70rem', color: '#64748B', marginTop: '2px' }}>
+                                DSA: {selectedStudent.dsaScore ?? '—'} • Apt: {selectedStudent.aptitudeScore ?? '—'}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '1rem' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '8px', backgroundColor: isDarkMode ? '#1E293B' : '#F1F5F9', color: isDarkMode ? '#E2E8F0' : '#334155' }}>
+                            Academic Risk: <strong>{selectedStudent.academicRisk || 'LOW'}</strong>
+                          </span>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '8px', backgroundColor: isDarkMode ? '#1E293B' : '#F1F5F9', color: isDarkMode ? '#E2E8F0' : '#334155' }}>
+                            Placement Risk: <strong>{selectedStudent.placementRisk || 'LOW'}</strong>
+                          </span>
+                          {selectedStudent.packageTier?.package_lpa && (
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '8px', backgroundColor: '#F5F3FF', color: '#7C3AED' }}>
+                              Eligible Bracket: {selectedStudent.packageTier.package_lpa}
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{ fontSize: '0.82rem', color: isDarkMode ? '#CBD5E1' : '#475569', padding: '12px', borderRadius: '10px', backgroundColor: isDarkMode ? '#172554' : '#EFF6FF', border: `1px solid ${isDarkMode ? '#1E40AF' : '#DBEAFE'}` }}>
+                          <strong>Key Identified Risk Factor:</strong> {selectedStudent.topRiskFactor || 'None (On-track Tier-1 candidate)'}
+                        </div>
                       </div>
                     </div>
-                    <div style={{ padding: '10px', borderRadius: '8px', backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', border: '1px solid #E2E8F0' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#64748B' }}>DSA & Coding Speed</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>{selectedStudent.codingSkills || 7.0} / 10</div>
-                    </div>
-                  </div>
-
-                  <div style={{ fontSize: '0.80rem', color: '#475569', padding: '10px', borderRadius: '8px', backgroundColor: '#EFF6FF', border: '1px solid #DBEAFE' }}>
-                    <strong>Key Identified Risk Factor:</strong> {selectedStudent.topRiskFactor || 'None (On-track Tier-1 candidate)'}
-                  </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            {/* ===================================================================
+                {/* ===================================================================
                 SECTION E: AUDITED MODEL INTELLIGENCE & TRANSPARENCY
                 =================================================================== */}
-            <div
-              id="model-intelligence-section"
-              style={{
-                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
-                borderRadius: '16px',
-                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
-                padding: '1.5rem',
-                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
-                <Zap size={20} style={{ color: '#EC4899' }} />
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                  Model Intelligence & Architecture Transparency
-                </h2>
-              </div>
+                <div
+                  id="model-intelligence-section"
+                  style={{
+                    backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                    borderRadius: '16px',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                    padding: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+                    <Zap size={20} style={{ color: '#EC4899' }} />
+                    <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                      Model Intelligence & Architecture Transparency
+                    </h2>
+                  </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
-                <div style={{ padding: '1.25rem', borderRadius: '12px', backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.94rem', marginBottom: '4px' }}>
-                    Placement Risk Classifier (LightGBM)
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: '#64748B', marginBottom: '8px' }}>
-                    Artifact: <code>placement_risk_model.joblib</code> (Cutoff Threshold: 0.35)
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: '#475569', lineHeight: 1.5 }}>
-                    Evaluates multi-domain employability features: CGPA (0.28), Coding proficiency (0.24), DSA (0.20), Aptitude (0.14), Soft skills (0.08).
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
+                    <div style={{ padding: '1.25rem', borderRadius: '12px', backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.94rem', marginBottom: '4px' }}>
+                        Placement Risk Classifier (LightGBM)
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748B', marginBottom: '8px' }}>
+                        Artifact: <code>placement_risk_model.joblib</code> (Cutoff Threshold: 0.35)
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#475569', lineHeight: 1.5 }}>
+                        Evaluates multi-domain employability features: CGPA (0.28), Coding proficiency (0.24), DSA (0.20), Aptitude (0.14), Soft skills (0.08).
+                      </div>
+                    </div>
+
+                    <div style={{ padding: '1.25rem', borderRadius: '12px', backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.94rem', marginBottom: '4px' }}>
+                        Academic Risk Multi-Factor Policy Engine
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#D97706', marginBottom: '8px' }}>
+                        Audited: Rule-Governed Telemetry Engine (Prevents Data Leakage)
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#475569', lineHeight: 1.5 }}>
+                        Code audit revealed identical binary checksums between placement and academic joblib files. Academic risk is therefore computed with high-integrity institutional policy rules (backlogs &ge; 2, attendance &lt; 75%, CGPA &lt; 6.5).
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                <div style={{ padding: '1.25rem', borderRadius: '12px', backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC', border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}` }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.94rem', marginBottom: '4px' }}>
-                    Academic Risk Multi-Factor Policy Engine
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: '#D97706', marginBottom: '8px' }}>
-                    Audited: Rule-Governed Telemetry Engine (Prevents Data Leakage)
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: '#475569', lineHeight: 1.5 }}>
-                    Code audit revealed identical binary checksums between placement and academic joblib files. Academic risk is therefore computed with high-integrity institutional policy rules (backlogs &ge; 2, attendance &lt; 75%, CGPA &lt; 6.5).
-                  </div>
-                </div>
-              </div>
-            </div>
               </>
             )}
           </main>
@@ -2904,7 +2933,7 @@ export default function CampusDashboard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>Enroll New Student Record</h3>
-                <span style={{ fontSize: '0.80rem', color: '#64748B' }}>Persists directly into SQLite with 100% verified provenance</span>
+                <span style={{ fontSize: '0.80rem', color: '#64748B' }}>Persists directly into institutional database with 100% verified provenance</span>
               </div>
               <button onClick={() => setAddStudentModalOpen(false)} style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: '1.2rem' }}>
                 ✕
@@ -2917,7 +2946,7 @@ export default function CampusDashboard() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. STU-2024-150"
+                  placeholder="e.g. 241FA04504"
                   value={newStudentRoll}
                   onChange={(e) => setNewStudentRoll(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
@@ -2969,7 +2998,7 @@ export default function CampusDashboard() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px' }}>CGPA (0–10)</label>
                   <input
@@ -2980,20 +3009,6 @@ export default function CampusDashboard() {
                     required
                     value={newStudentCgpa}
                     onChange={(e) => setNewStudentCgpa(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px' }}>Attendance %</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    required
-                    value={newStudentAtt}
-                    onChange={(e) => setNewStudentAtt(e.target.value)}
                     style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.86rem' }}
                   />
                 </div>
@@ -3263,29 +3278,6 @@ export default function CampusDashboard() {
                 </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px' }}>
-                  Account Status
-                </label>
-                <select
-                  value={facultyStatus}
-                  onChange={(e) => setFacultyStatus(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    border: `1px solid ${isDarkMode ? '#475569' : '#CBD5E1'}`,
-                    backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
-                    color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                    fontSize: '0.86rem',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <option value="ACTIVE">ACTIVE (Authorized to Mentor Students)</option>
-                  <option value="INACTIVE">INACTIVE</option>
-                </select>
-              </div>
-
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '1rem' }}>
                 <button
                   type="button"
@@ -3548,29 +3540,6 @@ export default function CampusDashboard() {
                     <option value="Corporate Relations Lead">Corporate Relations Lead</option>
                   </select>
                 </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px' }}>
-                  Account Status
-                </label>
-                <select
-                  value={tpoStatus}
-                  onChange={(e) => setTpoStatus(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    border: `1px solid ${isDarkMode ? '#475569' : '#CBD5E1'}`,
-                    backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
-                    color: isDarkMode ? '#FFFFFF' : '#0F172A',
-                    fontSize: '0.86rem',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <option value="ACTIVE">ACTIVE (Authorized to Manage Placements)</option>
-                  <option value="INACTIVE">INACTIVE</option>
-                </select>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '1rem' }}>

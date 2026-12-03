@@ -60,6 +60,33 @@ export default function MentorDashboard() {
   const [approvingStudentId, setApprovingStudentId] = useState(null);
   const [actionFeedback, setActionFeedback] = useState(null);
 
+  // Registration Number Quick Lookup (Faculty Workflow)
+  const [lookupRegNo, setLookupRegNo] = useState('');
+  const [lookupResult, setLookupResult] = useState(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+
+  const handleLookupStudent = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const cleaned = lookupRegNo.trim();
+    if (!cleaned) {
+      setLookupError('Please enter a student registration number (e.g., 241FA04A16).');
+      setLookupResult(null);
+      return;
+    }
+    setLookupLoading(true);
+    setLookupError('');
+    try {
+      const res = await api.lookupStudentByRegNo(cleaned);
+      setLookupResult(res);
+    } catch (err) {
+      setLookupResult(null);
+      setLookupError(err?.message || `No student found for registration number "${cleaned}".`);
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
   // Live Backend Data States
   const [mentees, setMentees] = useState([]);
   const [interventions, setInterventions] = useState([]);
@@ -665,6 +692,160 @@ export default function MentorDashboard() {
                 </button>
               </div>
             )}
+
+            {/* REGISTRATION NUMBER LOOKUP CARD */}
+            <div
+              style={{
+                marginBottom: '1.5rem',
+                padding: '1.25rem 1.5rem',
+                borderRadius: '16px',
+                backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
+                border: `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
+                    Student Lookup by Registration Number
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: '0.80rem', color: '#64748B' }}>
+                    Enter any registration number across all 22 sections to inspect Name, Reg No, CGPA, and Section.
+                  </p>
+                </div>
+                <form onSubmit={handleLookupStudent} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    placeholder="Enter Reg No (e.g. 241FA04A16)"
+                    value={lookupRegNo}
+                    onChange={(e) => setLookupRegNo(e.target.value)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '10px',
+                      border: `1px solid ${isDarkMode ? '#475569' : '#CBD5E1'}`,
+                      backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
+                      color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                      fontSize: '0.86rem',
+                      fontFamily: 'monospace',
+                      minWidth: '230px',
+                      outline: 'none',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={lookupLoading}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '9px 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      backgroundColor: '#1E6BFF',
+                      color: '#FFFFFF',
+                      fontSize: '0.84rem',
+                      fontWeight: 700,
+                      cursor: lookupLoading ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {lookupLoading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+                    <span>{lookupLoading ? 'Searching...' : 'Lookup Student'}</span>
+                  </button>
+                  {lookupResult && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLookupResult(null);
+                        setLookupError('');
+                        setLookupRegNo('');
+                      }}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                        backgroundColor: 'transparent',
+                        color: '#64748B',
+                        fontSize: '0.80rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </form>
+              </div>
+
+              {lookupError && (
+                <div
+                  style={{
+                    marginTop: '12px',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#B91C1C',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {lookupError}
+                </div>
+              )}
+
+              {lookupResult && (
+                <div
+                  style={{
+                    marginTop: '14px',
+                    padding: '1rem 1.25rem',
+                    borderRadius: '12px',
+                    backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
+                    border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                    gap: '12px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.70rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B' }}>Student Name</div>
+                    <div style={{ fontSize: '0.98rem', fontWeight: 800, color: isDarkMode ? '#FFFFFF' : '#0F172A', marginTop: '2px' }}>
+                      {lookupResult.name || lookupResult.full_name}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.70rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B' }}>Registration No</div>
+                    <div style={{ fontSize: '0.96rem', fontWeight: 800, fontFamily: 'monospace', color: '#1E6BFF', marginTop: '2px' }}>
+                      {lookupResult.reg_no || lookupResult.roll_no}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.70rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B' }}>Section</div>
+                    <div style={{ fontSize: '0.98rem', fontWeight: 800, color: '#059669', marginTop: '2px' }}>
+                      {lookupResult.section ? `Section ${lookupResult.section}` : 'Unassigned'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.70rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B' }}>CGPA</div>
+                    <div style={{ fontSize: '0.98rem', fontWeight: 800, color: isDarkMode ? '#FFFFFF' : '#0F172A', marginTop: '2px' }}>
+                      {lookupResult.cgpa != null ? Number(lookupResult.cgpa).toFixed(2) : 'Pending'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.70rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B' }}>Package Eligibility</div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#7C3AED', marginTop: '2px' }}>
+                      {lookupResult.package_tier?.package_lpa || 'Not Classified'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.70rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B' }}>Risk Profile</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#64748B', marginTop: '2px' }}>
+                      Acad: {lookupResult.academic_risk || 'Pending'} • Place: {lookupResult.placement_risk || 'Pending'}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* HERO BANNER */}
             <div
               style={{
@@ -710,7 +891,7 @@ export default function MentorDashboard() {
                   Welcome back, {currentUser?.name || 'Prof. Rajesh Kumar'}!
                 </h1>
                 <p style={{ color: 'rgba(255, 255, 255, 0.85)', fontSize: '0.92rem', margin: 0, maxWidth: '520px' }}>
-                  Proactive student mentorship: Review attendance trends, arrears status, and trigger targeted remedial interventions.
+                  Proactive student mentorship: Review academic performance, arrears status, and trigger targeted remedial interventions.
                 </p>
 
                 <button
@@ -837,7 +1018,7 @@ export default function MentorDashboard() {
                   </div>
                   <div>
                     <div style={{ fontSize: '1.75rem', fontWeight: 800, lineHeight: 1.1 }}>{mentorStats.avg_success_score ? `${mentorStats.avg_success_score}%` : '86.2%'}</div>
-                    <div style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 500 }}>CSE Success Score</div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 500 }}>CSE Score</div>
                     <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 700, marginTop: '2px' }}>
                       ▲ +3.4% above campus avg
                     </div>
@@ -1178,11 +1359,11 @@ export default function MentorDashboard() {
                   <thead>
                     <tr style={{ borderBottom: `2px solid ${isDarkMode ? '#334155' : '#F1F5F9'}`, textAlign: 'left', color: '#64748B' }}>
                       <th style={{ padding: '10px 8px' }}>Mentee</th>
+                      <th style={{ padding: '10px 8px' }}>Section</th>
                       <th style={{ padding: '10px 8px' }}>Year / Sem</th>
                       <th style={{ padding: '10px 8px' }}>CGPA</th>
-                      <th style={{ padding: '10px 8px' }}>Attendance</th>
                       <th style={{ padding: '10px 8px' }}>Backlogs</th>
-                      <th style={{ padding: '10px 8px' }}>Success Score</th>
+                      <th style={{ padding: '10px 8px' }}>Score</th>
                       <th style={{ padding: '10px 8px' }}>Academic Risk</th>
                       <th style={{ padding: '10px 8px', textAlign: 'right' }}>Actions</th>
                     </tr>
@@ -1231,18 +1412,18 @@ export default function MentorDashboard() {
                                     border: s.recordType === 'verified_profile' ? '1px solid #A7F3D0' : '1px solid #E2E8F0',
                                   }}
                                 >
-                                  {s.recordType === 'verified_profile' ? 'Verified (100%)' : 'Benchmark (94%)'}
+                                  {s.recordType === 'verified_profile' ? 'Verified (100%)' : 'Roster'}
                                 </span>
                               </div>
                             </div>
                           </td>
-                          <td style={{ padding: '12px 8px' }}>{s.year || '3rd Year'}</td>
-                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{s.cgpa}</td>
-                          <td style={{ padding: '12px 8px', color: s.attendance < 75 ? '#EF4444' : '#10B981', fontWeight: 600 }}>
-                            {s.attendance}%
+                          <td style={{ padding: '12px 8px', fontWeight: 700, color: '#1E6BFF' }}>
+                            {s.section ? `Sec ${s.section}` : '—'}
                           </td>
-                          <td style={{ padding: '12px 8px', color: s.backlogs > 0 ? '#EF4444' : '#10B981', fontWeight: 700 }}>
-                            {s.backlogs ?? 0}
+                          <td style={{ padding: '12px 8px' }}>{s.year || '3rd Year'}</td>
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{s.cgpa != null ? Number(s.cgpa).toFixed(2) : '—'}</td>
+                          <td style={{ padding: '12px 8px', color: s.backlogs == null ? '#94A3B8' : s.backlogs > 0 ? '#EF4444' : '#10B981', fontWeight: 700 }}>
+                            {s.backlogs != null ? s.backlogs : 'Pending'}
                           </td>
                           <td style={{ padding: '12px 8px' }}>
                             <span
@@ -1497,7 +1678,7 @@ export default function MentorDashboard() {
               <div style={{ padding: '3rem', textAlign: 'center', color: '#64748B' }}>
                 <Loader2 size={32} className="spin" style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px' }} />
                 <div style={{ fontWeight: 600, fontSize: '0.90rem' }}>Analyzing student longitudinal telemetry...</div>
-                <div style={{ fontSize: '0.76rem', color: '#94A3B8', marginTop: '4px' }}>Evaluating academic risk precedence, coding velocity & attendance trends</div>
+                <div style={{ fontSize: '0.76rem', color: '#94A3B8', marginTop: '4px' }}>Evaluating academic risk precedence, coding velocity &amp; performance trends</div>
               </div>
             ) : copilotError ? (
               <div style={{ padding: '2rem', textAlign: 'center', color: '#DC2626' }}>
@@ -1520,7 +1701,7 @@ export default function MentorDashboard() {
                       {copilotData.student_name} ({copilotData.student_roll_no})
                     </div>
                     <span style={{ fontSize: '0.74rem', padding: '2px 8px', borderRadius: '4px', backgroundColor: '#8B5CF6', color: '#FFFFFF', fontWeight: 700 }}>
-                      Success Score: {copilotData.current_metrics?.success_score}/100
+                      Score: {copilotData.current_metrics?.success_score}/100
                     </span>
                   </div>
                   <div style={{ fontSize: '0.80rem', color: isDarkMode ? '#E2E8F0' : '#374151', lineHeight: 1.5 }}>
@@ -1780,9 +1961,9 @@ export default function MentorDashboard() {
                     <div style={{ fontSize: '1.1rem', fontWeight: 800 }}>{inspectStudent.cgpa} <span style={{ fontSize: '0.74rem', color: '#64748B' }}>/ 10.0</span></div>
                   </div>
                   <div>
-                    <div style={{ color: '#64748B', fontSize: '0.74rem' }}>Attendance Rate</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: inspectStudent.attendance < 75.0 ? '#DC2626' : '#059669' }}>
-                      {inspectStudent.attendance}%
+                    <div style={{ color: '#64748B', fontSize: '0.74rem' }}>Section</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1E6BFF' }}>
+                      {inspectStudent.section ? `Sec ${inspectStudent.section}` : 'CSE'}
                     </div>
                   </div>
                   <div>
@@ -1792,7 +1973,7 @@ export default function MentorDashboard() {
                     </div>
                   </div>
                   <div>
-                    <div style={{ color: '#64748B', fontSize: '0.74rem' }}>Success Score</div>
+                    <div style={{ color: '#64748B', fontSize: '0.74rem' }}>Score</div>
                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1E6BFF' }}>
                       {inspectStudent.successScore} <span style={{ fontSize: '0.72rem', color: '#64748B' }}>({inspectStudent.scoreBand || 'GOOD'})</span>
                     </div>

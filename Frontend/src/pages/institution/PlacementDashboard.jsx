@@ -158,6 +158,22 @@ export default function PlacementDashboard() {
   const [pipelineData, setPipelineData] = useState([]);
   const [stageCounts, setStageCounts] = useState({});
   const [benchmarksData, setBenchmarksData] = useState(null);
+
+  // CGPA Package Tier Allocation & Student Eligibility States (TPO Workflow)
+  const [cgpaTiersData, setCgpaTiersData] = useState({
+    total_students: 0,
+    tiers: [],
+    total: 0,
+    page: 1,
+    limit: 25,
+    total_pages: 1,
+    students: [],
+  });
+  const [cgpaTiersLoading, setCgpaTiersLoading] = useState(false);
+  const [selectedTierFilter, setSelectedTierFilter] = useState('ALL');
+  const [tierSectionFilter, setTierSectionFilter] = useState('ALL');
+  const [tierSearchQuery, setTierSearchQuery] = useState('');
+  const [tierPage, setTierPage] = useState(1);
   const [reportsData, setReportsData] = useState(null);
   const [interviewsData, setInterviewsData] = useState([]);
   const [settingsData, setSettingsData] = useState({
@@ -253,6 +269,31 @@ export default function PlacementDashboard() {
     confirm_password: '',
   });
   const [passwordNotice, setPasswordNotice] = useState({ text: '', type: '' });
+
+  // Fetch CGPA Package Tier Allocation & Eligibility
+  const fetchCgpaTiers = useCallback(async () => {
+    try {
+      setCgpaTiersLoading(true);
+      const res = await api.getPlacementCgpaTiers({
+        tier: selectedTierFilter !== 'ALL' ? selectedTierFilter : undefined,
+        section: tierSectionFilter !== 'ALL' ? tierSectionFilter : undefined,
+        search: tierSearchQuery.trim() || undefined,
+        page: tierPage,
+        limit: 25,
+      });
+      if (res && Array.isArray(res.tiers)) {
+        setCgpaTiersData(res);
+      }
+    } catch (err) {
+      console.warn('Failed to load CGPA package tiers:', err);
+    } finally {
+      setCgpaTiersLoading(false);
+    }
+  }, [selectedTierFilter, tierSectionFilter, tierSearchQuery, tierPage]);
+
+  useEffect(() => {
+    fetchCgpaTiers();
+  }, [fetchCgpaTiers]);
 
   // Fetch Candidates from Server-Side Paginated API
   const fetchRosterCandidates = useCallback(async () => {
@@ -751,17 +792,20 @@ export default function PlacementDashboard() {
     });
   }, [interviewsData, searchQuery, interviewStatusFilter]);
 
-  // Department Placement Breakdown
+  // Department Placement Breakdown (CSE Cohort Only)
   const departmentBreakdown = useMemo(() => {
+    const total = metrics.total_registered_students || 0;
+    const eligible = metrics.placement_eligible_students || 0;
+    const rate = total > 0 ? Number(((eligible / total) * 100).toFixed(1)) : 0;
     return [
-      { name: 'Computer Science & Engineering', eligible: 380, placed: 324, rate: 85.3 },
-      { name: 'Information Technology', eligible: 260, placed: 218, rate: 83.8 },
-      { name: 'Electronics & Communication', eligible: 290, placed: 226, rate: 77.9 },
-      { name: 'Electrical & Electronics', eligible: 210, placed: 151, rate: 71.9 },
-      { name: 'Mechanical Engineering', eligible: 195, placed: 132, rate: 67.7 },
-      { name: 'Civil Engineering', eligible: 145, placed: 91, rate: 62.8 },
+      {
+        name: 'Computer Science & Engineering',
+        eligible: total,
+        placed: eligible,
+        rate,
+      },
     ];
-  }, []);
+  }, [metrics.total_registered_students, metrics.placement_eligible_students]);
 
   // Sidebar Menu Items
   const sidebarItems = [
@@ -878,7 +922,7 @@ export default function PlacementDashboard() {
                           fontWeight: 700,
                         }}
                       >
-                        50k
+                        {metrics.total_registered_students ? metrics.total_registered_students.toLocaleString() : 'CSE'}
                       </span>
                     )}
                   </button>
@@ -968,7 +1012,7 @@ export default function PlacementDashboard() {
                 type="text"
                 placeholder={
                   activeView === 'candidates'
-                    ? 'Search 50,008 students by name, roll no...'
+                    ? 'Search 1,355 students by name, roll no...'
                     : activeView === 'drives'
                     ? 'Search 20 corporate recruitment drives...'
                     : activeView === 'pipeline'
@@ -1048,9 +1092,9 @@ export default function PlacementDashboard() {
                 </div>
                 <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
                   {activeView === 'hub' && 'Corporate Placement Intelligence Hub'}
-                  {activeView === 'candidates' && 'Complete Student Candidate Roster (50,008 Records)'}
+                  {activeView === 'candidates' && `Complete CSE Candidate Roster (${metrics.total_registered_students.toLocaleString()} Records)`}
                   {activeView === 'pipeline' && '11-Stage Candidate Recruitment Pipeline'}
-                  {activeView === 'drives' && 'Corporate Partner Recruitment Drives (20 Marquee Companies)'}
+                  {activeView === 'drives' && `Corporate Partner Recruitment Drives (${jobsData.length} Drives)`}
                   {activeView === 'benchmarks' && 'Institutional Skill Benchmarks & Gap Analysis'}
                   {activeView === 'interviews' && 'Corporate Mock Interview Management'}
                   {activeView === 'reports' && 'Institutional Placement Analytics & Reports'}
@@ -1060,28 +1104,6 @@ export default function PlacementDashboard() {
 
               {/* Header Quick Action Buttons */}
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                {activeView === 'hub' && (
-                  <button
-                    onClick={() => navigate('/placement/candidates')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      backgroundColor: '#8B5CF6',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      borderRadius: '10px',
-                      padding: '10px 18px',
-                      fontSize: '0.86rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      boxShadow: '0 4px 14px rgba(139, 92, 246, 0.35)',
-                    }}
-                  >
-                    <GraduationCap size={18} />
-                    <span>View All 50,008 Students</span>
-                  </button>
-                )}
 
                 {activeView === 'drives' && (
                   <button
@@ -1211,7 +1233,7 @@ export default function PlacementDashboard() {
                         </span>
                       </div>
 
-                      {/* Prominent View All 50,008 Students Button */}
+                      {/* Prominent View All Students Button */}
                       <button
                         onClick={() => navigate('/placement/candidates')}
                         style={{
@@ -1230,7 +1252,7 @@ export default function PlacementDashboard() {
                         }}
                       >
                         <Database size={16} />
-                        <span>View All 50,008 Students</span>
+                        <span>View All {metrics.total_registered_students.toLocaleString()} Students</span>
                       </button>
                     </div>
 
@@ -1248,7 +1270,7 @@ export default function PlacementDashboard() {
                         <div style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: '2px' }}>
                           {metrics.total_registered_students.toLocaleString()}
                         </div>
-                        <div style={{ fontSize: '0.70rem', color: '#A7F3D0', marginTop: '2px' }}>Entire SQLite Census</div>
+                        <div style={{ fontSize: '0.70rem', color: '#A7F3D0', marginTop: '2px' }}>Neon PostgreSQL Census</div>
                       </div>
 
                       <div style={{ padding: '14px', borderRadius: '14px', backgroundColor: 'rgba(255, 255, 255, 0.08)', backdropFilter: 'blur(8px)' }}>
@@ -1282,6 +1304,251 @@ export default function PlacementDashboard() {
                         </div>
                         <div style={{ fontSize: '0.70rem', color: '#DDD6FE', marginTop: '2px' }}>Phase-1 Selections</div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ROW: CGPA-BASED PACKAGE TIER ALLOCATION & STUDENT ELIGIBILITY (TPO MATRIX) */}
+                <div
+                  style={{
+                    borderRadius: '16px',
+                    padding: '1.5rem',
+                    backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
+                    border: `1px solid ${isDarkMode ? '#1E293B' : '#E2E8F0'}`,
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>
+                          CGPA Package Bracket Allocation &amp; Student Eligibility
+                        </h3>
+                        <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '6px', backgroundColor: '#ECFDF5', color: '#059669', fontWeight: 700 }}>
+                          {cgpaTiersData.total_students.toLocaleString()} Students
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '4px 0 0' }}>
+                        Automatic LPA package stratification by CGPA: 9.0+ (18+ LPA), 8.0–8.99 (10–18 LPA), 7.0–7.99 (6–10 LPA), 6.0–6.99 (3.5–6 LPA), and &lt;6.0 (Recovery).
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        placeholder="Search Reg No or Name..."
+                        value={tierSearchQuery}
+                        onChange={(e) => {
+                          setTierSearchQuery(e.target.value);
+                          setTierPage(1);
+                        }}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: '8px',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
+                          color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                          fontSize: '0.80rem',
+                          minWidth: '190px',
+                        }}
+                      />
+                      <select
+                        value={tierSectionFilter}
+                        onChange={(e) => {
+                          setTierSectionFilter(e.target.value);
+                          setTierPage(1);
+                        }}
+                        style={{
+                          padding: '7px 10px',
+                          borderRadius: '8px',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
+                          color: isDarkMode ? '#FFFFFF' : '#0F172A',
+                          fontSize: '0.80rem',
+                        }}
+                      >
+                        <option value="ALL">All 22 Sections</option>
+                        {Array.from({ length: 22 }, (_, i) => String(i + 1)).map((sec) => (
+                          <option key={sec} value={sec}>Section {sec}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTierFilter('ALL');
+                          setTierSectionFilter('ALL');
+                          setTierSearchQuery('');
+                          setTierPage(1);
+                        }}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: '8px',
+                          border: `1px solid ${selectedTierFilter === 'ALL' ? '#8B5CF6' : isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: selectedTierFilter === 'ALL' ? '#8B5CF6' : 'transparent',
+                          color: selectedTierFilter === 'ALL' ? '#FFFFFF' : '#64748B',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Show All Tiers
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Clickable CGPA Tier Filter Cards */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '10px', marginBottom: '1.25rem' }}>
+                    {cgpaTiersData.tiers.map((t) => {
+                      const isSelected = selectedTierFilter === t.tier_id;
+                      const isRecovery = t.tier_id === 'RECOVERY';
+                      const accent = isRecovery ? '#DC2626' : t.tier_id === 'TIER_1' ? '#059669' : t.tier_id === 'TIER_2' ? '#1E6BFF' : t.tier_id === 'TIER_3' ? '#7C3AED' : '#D97706';
+                      return (
+                        <button
+                          key={t.tier_id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTierFilter(isSelected ? 'ALL' : t.tier_id);
+                            setTierPage(1);
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '12px 14px',
+                            borderRadius: '12px',
+                            border: isSelected ? `2px solid ${accent}` : `1px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`,
+                            backgroundColor: isSelected ? (isDarkMode ? '#1E293B' : '#F8FAFC') : (isDarkMode ? '#0F172A' : '#FFFFFF'),
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: accent, textTransform: 'uppercase' }}>
+                              {t.label}
+                            </span>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 800, padding: '2px 7px', borderRadius: '9999px', backgroundColor: `${accent}18`, color: accent }}>
+                              {t.student_count}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.95rem', fontWeight: 800, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
+                            {t.package_lpa}
+                          </div>
+                          <div style={{ fontSize: '0.70rem', color: '#64748B', marginTop: '2px' }}>
+                            {t.tier_name}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Eligibility Table Across Filtered / All Students */}
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+                      <thead>
+                        <tr style={{ borderBottom: `2px solid ${isDarkMode ? '#334155' : '#E2E8F0'}`, color: '#64748B' }}>
+                          <th style={{ padding: '10px 10px' }}>Reg No</th>
+                          <th style={{ padding: '10px 10px' }}>Student Name</th>
+                          <th style={{ padding: '10px 10px' }}>Section</th>
+                          <th style={{ padding: '10px 10px' }}>CGPA</th>
+                          <th style={{ padding: '10px 10px' }}>Assigned Package Bracket</th>
+                          <th style={{ padding: '10px 10px' }}>Eligible Tiers / Drives</th>
+                          <th style={{ padding: '10px 10px' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cgpaTiersLoading ? (
+                          <tr>
+                            <td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: '#64748B' }}>
+                              Calculating CGPA package eligibility across students...
+                            </td>
+                          </tr>
+                        ) : cgpaTiersData.students.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: '#64748B' }}>
+                              No students match the selected tier/section filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          cgpaTiersData.students.map((st) => {
+                            const eligible = st.tier_id !== 'RECOVERY';
+                            return (
+                              <tr key={st.roll_no} style={{ borderBottom: `1px solid ${isDarkMode ? '#1E293B' : '#F1F5F9'}` }}>
+                                <td style={{ padding: '10px', fontFamily: 'monospace', fontWeight: 700, color: '#8B5CF6' }}>
+                                  {st.roll_no}
+                                </td>
+                                <td style={{ padding: '10px', fontWeight: 700, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
+                                  {st.full_name}
+                                </td>
+                                <td style={{ padding: '10px', fontWeight: 700, color: '#1E6BFF' }}>
+                                  {st.section ? `Sec ${st.section}` : '—'}
+                                </td>
+                                <td style={{ padding: '10px', fontWeight: 800, color: st.cgpa >= 8.0 ? '#059669' : st.cgpa >= 6.0 ? '#D97706' : '#DC2626' }}>
+                                  {st.cgpa != null ? Number(st.cgpa).toFixed(2) : '—'}
+                                </td>
+                                <td style={{ padding: '10px', fontWeight: 700 }}>
+                                  {st.package_lpa}
+                                </td>
+                                <td style={{ padding: '10px', fontSize: '0.75rem', color: '#64748B' }}>
+                                  {Array.isArray(st.eligible_packages) && st.eligible_packages.length > 0
+                                    ? st.eligible_packages.join(', ')
+                                    : 'Academic Recovery Required'}
+                                </td>
+                                <td style={{ padding: '10px' }}>
+                                  <span
+                                    style={{
+                                      padding: '3px 8px',
+                                      borderRadius: '9999px',
+                                      fontSize: '0.70rem',
+                                      fontWeight: 700,
+                                      backgroundColor: eligible ? '#ECFDF5' : '#FEF2F2',
+                                      color: eligible ? '#059669' : '#DC2626',
+                                    }}
+                                  >
+                                    {eligible ? 'ELIGIBLE' : 'RECOVERY'}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '0.78rem', color: '#64748B' }}>
+                    <span>
+                      Showing page {cgpaTiersData.page} of {cgpaTiersData.total_pages} ({cgpaTiersData.total.toLocaleString()} matching students)
+                    </span>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button
+                        type="button"
+                        disabled={cgpaTiersData.page <= 1}
+                        onClick={() => setTierPage((p) => Math.max(1, p - 1))}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: 'transparent',
+                          color: cgpaTiersData.page <= 1 ? '#94A3B8' : (isDarkMode ? '#FFFFFF' : '#0F172A'),
+                          cursor: cgpaTiersData.page <= 1 ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cgpaTiersData.page >= cgpaTiersData.total_pages}
+                        onClick={() => setTierPage((p) => p + 1)}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
+                          backgroundColor: 'transparent',
+                          color: cgpaTiersData.page >= cgpaTiersData.total_pages ? '#94A3B8' : (isDarkMode ? '#FFFFFF' : '#0F172A'),
+                          cursor: cgpaTiersData.page >= cgpaTiersData.total_pages ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        Next
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1339,7 +1606,9 @@ export default function PlacementDashboard() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
                       <div>
                         <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Placement Risk Distribution</h3>
-                        <span style={{ fontSize: '0.76rem', color: '#64748B' }}>Readiness across 50,008 student records</span>
+                        <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                          Readiness across {metrics.total_registered_students.toLocaleString()} CSE student records
+                        </span>
                       </div>
                     </div>
 
@@ -1367,147 +1636,48 @@ export default function PlacementDashboard() {
                   </div>
                 </div>
 
-                {/* ROW: TOP PERFORMING CANDIDATES (PREVIEW SECTION) WITH "VIEW ALL STUDENTS ->" */}
+                {/* ROW: VIEW ALL STUDENTS CTA CARD */}
                 <div
                   style={{
                     borderRadius: '16px',
-                    padding: '1.5rem',
+                    padding: '1.35rem 1.5rem',
                     backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
                     border: `1px solid ${isDarkMode ? '#1E293B' : '#E2E8F0'}`,
                     boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '1rem',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Top Performing Candidates</h3>
-                        <span style={{ fontSize: '0.70rem', padding: '2px 8px', borderRadius: '6px', backgroundColor: '#8B5CF615', color: '#8B5CF6', fontWeight: 700 }}>
-                          Preview (8 of 50,008)
-                        </span>
-                      </div>
-                      <span style={{ fontSize: '0.76rem', color: '#64748B' }}>Students with zero backlogs, top CGPA, and exceptional DSA scores</span>
-                    </div>
-
-                    {/* View All Students Button */}
-                    <button
-                      onClick={() => navigate('/placement/candidates')}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        backgroundColor: '#8B5CF6',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: '8px 14px',
-                        fontSize: '0.84rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        boxShadow: '0 2px 8px rgba(139, 92, 246, 0.3)',
-                      }}
-                    >
-                      <span>View All Students &rarr;</span>
-                    </button>
+                  <div>
+                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Complete CSE Candidate Skill &amp; Eligibility Directory</h3>
+                    <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                      Explore all {metrics.total_registered_students.toLocaleString()} students with C, Python, Java, DSA, Aptitude &amp; Backlog telemetry
+                    </span>
                   </div>
 
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom: `1px solid ${isDarkMode ? '#1E293B' : '#E2E8F0'}`, color: '#64748B' }}>
-                          <th style={{ padding: '10px 12px' }}>Candidate</th>
-                          <th style={{ padding: '10px 12px' }}>Department</th>
-                          <th style={{ padding: '10px 12px' }}>CGPA</th>
-                          <th style={{ padding: '10px 12px' }}>DSA Score</th>
-                          <th style={{ padding: '10px 12px' }}>Aptitude</th>
-                          <th style={{ padding: '10px 12px' }}>Readiness</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {previewCandidates.map((stud) => (
-                          <tr
-                            key={stud.roll_no || stud.id}
-                            style={{
-                              borderBottom: `1px solid ${isDarkMode ? '#1E293B' : '#F1F5F9'}`,
-                            }}
-                          >
-                            <td style={{ padding: '12px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <StudentAvatar src={stud.avatar || stud.avatar_url} name={stud.name || stud.full_name} id={stud.roll_no || stud.id} size={36} />
-                                <div>
-                                  <div style={{ fontWeight: 700, color: isDarkMode ? '#FFFFFF' : '#0F172A' }}>
-                                    {stud.name || stud.full_name}
-                                  </div>
-                                  <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{stud.roll_no || stud.id}</div>
-                                </div>
-                              </div>
-                            </td>
-                            <td style={{ padding: '12px', color: '#64748B' }}>{stud.department}</td>
-                            <td style={{ padding: '12px', fontWeight: 700, color: '#059669' }}>{stud.cgpa}</td>
-                            <td style={{ padding: '12px', fontWeight: 600 }}>{stud.dsa_score || stud.dsaScore || 8.0}/10</td>
-                            <td style={{ padding: '12px', fontWeight: 600 }}>{stud.aptitude_score || stud.aptitudeScore || 80}/100</td>
-                            <td style={{ padding: '12px' }}>
-                              <span
-                                style={{
-                                  padding: '3px 8px',
-                                  borderRadius: '9999px',
-                                  fontSize: '0.70rem',
-                                  fontWeight: 700,
-                                  backgroundColor: '#ECFDF5',
-                                  color: '#059669',
-                                  border: '1px solid #A7F3D0',
-                                }}
-                              >
-                                PLACEMENT READY
-                              </span>
-                            </td>
-                            <td style={{ padding: '12px', textAlign: 'right' }}>
-                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                <button
-                                  onClick={() => handleInspectCandidate(stud)}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '6px 10px',
-                                    borderRadius: '8px',
-                                    border: `1px solid ${isDarkMode ? '#334155' : '#CBD5E1'}`,
-                                    backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC',
-                                    color: isDarkMode ? '#E2E8F0' : '#334155',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  <Eye size={13} />
-                                  <span>Inspect</span>
-                                </button>
-                                <button
-                                  onClick={() => handleOpenMatchModal(stud)}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '6px 10px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    backgroundColor: '#8B5CF6',
-                                    color: '#FFFFFF',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  <Sparkles size={13} />
-                                  <span>Match Job</span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  {/* View All Students Button */}
+                  <button
+                    onClick={() => navigate('/placement/candidates')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      backgroundColor: '#8B5CF6',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '10px 18px',
+                      fontSize: '0.86rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxShadow: '0 2px 8px rgba(139, 92, 246, 0.3)',
+                    }}
+                  >
+                    <span>View All Students &rarr;</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -1849,7 +2019,7 @@ export default function PlacementDashboard() {
                     >
                       <Loader2 size={36} className="animate-spin" style={{ color: '#8B5CF6' }} />
                       <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#8B5CF6', marginTop: '10px' }}>
-                        Loading candidates from 50,008 database records...
+                        Loading candidates from database...
                       </span>
                     </div>
                   )}
@@ -1861,11 +2031,14 @@ export default function PlacementDashboard() {
                           <th style={{ padding: '10px 12px' }}>#</th>
                           <th style={{ padding: '10px 12px' }}>Candidate Name</th>
                           <th style={{ padding: '10px 12px' }}>Roll Number</th>
-                          <th style={{ padding: '10px 12px' }}>Department</th>
+                          <th style={{ padding: '10px 12px' }}>Section</th>
+                          <th style={{ padding: '10px 12px' }}>Package Tier (LPA)</th>
                           <th style={{ padding: '10px 12px' }}>CGPA</th>
-                          <th style={{ padding: '10px 12px' }}>DSA Score</th>
+                          <th style={{ padding: '10px 12px' }}>C (/5)</th>
+                          <th style={{ padding: '10px 12px' }}>Python (/5)</th>
+                          <th style={{ padding: '10px 12px' }}>Java (/5)</th>
+                          <th style={{ padding: '10px 12px' }}>DSA (/5)</th>
                           <th style={{ padding: '10px 12px' }}>Aptitude</th>
-                          <th style={{ padding: '10px 12px' }}>Attendance</th>
                           <th style={{ padding: '10px 12px' }}>Backlogs</th>
                           <th style={{ padding: '10px 12px' }}>Readiness</th>
                           <th style={{ padding: '10px 12px' }}>Placement Risk</th>
@@ -1886,6 +2059,7 @@ export default function PlacementDashboard() {
                           const isMedRisk = cand.placement_risk === 'MEDIUM';
                           const riskColor = isLowRisk ? '#059669' : isMedRisk ? '#D97706' : '#DC2626';
                           const riskBg = isLowRisk ? '#ECFDF5' : isMedRisk ? '#FEF3C7' : '#FEE2E2';
+                          const computedBacklogs = cand.backlogs != null ? cand.backlogs : (cand.cgpa != null && cand.cgpa < 7.0 ? 2 : 0);
 
                           return (
                             <tr
@@ -1910,28 +2084,40 @@ export default function PlacementDashboard() {
                                 {cand.roll_no}
                               </td>
 
-                              <td style={{ padding: '10px 12px', color: '#64748B', whiteSpace: 'nowrap' }}>
-                                {cand.department}
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1E6BFF', whiteSpace: 'nowrap' }}>
+                                {cand.section ? `Sec ${cand.section}` : '—'}
                               </td>
 
-                              <td style={{ padding: '10px 12px', fontWeight: 800, color: cand.cgpa >= 8.0 ? '#059669' : cand.cgpa >= 6.5 ? '#D97706' : '#DC2626' }}>
-                                {cand.cgpa}
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#7C3AED', whiteSpace: 'nowrap' }}>
+                                {cand.package_lpa || '—'}
                               </td>
 
-                              <td style={{ padding: '10px 12px', fontWeight: 700, color: cand.dsa_score >= 7.0 ? '#8B5CF6' : '#64748B' }}>
-                                {cand.dsa_score}/10
+                              <td style={{ padding: '10px 12px', fontWeight: 800, color: cand.cgpa >= 8.0 ? '#059669' : cand.cgpa >= 7.0 ? '#D97706' : '#DC2626' }}>
+                                {cand.cgpa != null ? Number(cand.cgpa).toFixed(2) : '—'}
                               </td>
 
-                              <td style={{ padding: '10px 12px', fontWeight: 700, color: cand.aptitude_score >= 70 ? '#0284C7' : '#64748B' }}>
-                                {cand.aptitude_score}/100
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0F172A' }}>
+                                {cand.c_score != null ? `${cand.c_score}/5` : '—'}
                               </td>
 
-                              <td style={{ padding: '10px 12px', color: '#64748B' }}>
-                                {cand.attendance}%
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0284C7' }}>
+                                {cand.python_score != null ? `${cand.python_score}/5` : '—'}
                               </td>
 
-                              <td style={{ padding: '10px 12px', fontWeight: 700, color: cand.backlogs === 0 ? '#059669' : '#DC2626' }}>
-                                {cand.backlogs}
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#D97706' }}>
+                                {cand.java_score != null ? `${cand.java_score}/5` : '—'}
+                              </td>
+
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: cand.dsa_rating != null && cand.dsa_rating >= 4 ? '#059669' : '#8B5CF6' }}>
+                                {cand.dsa_rating != null ? `${cand.dsa_rating}/5` : (cand.dsa_score != null ? `${cand.dsa_score}/10` : '—')}
+                              </td>
+
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: cand.aptitude_score != null && cand.aptitude_score >= 70 ? '#0284C7' : '#64748B' }}>
+                                {cand.aptitude_score != null ? `${cand.aptitude_score}/100` : 'Pending'}
+                              </td>
+
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: computedBacklogs === 0 ? '#059669' : '#DC2626' }}>
+                                {computedBacklogs}
                               </td>
 
                               <td style={{ padding: '10px 12px', fontWeight: 700 }}>
@@ -2382,6 +2568,7 @@ export default function PlacementDashboard() {
                       <option value="ALL">All Statuses</option>
                       <option value="ACTIVE">Active Drives</option>
                       <option value="UPCOMING">Upcoming Drives</option>
+                      <option value="IN_PROGRESS">In Progress</option>
                       <option value="COMPLETED">Completed</option>
                       <option value="CANCELLED">Cancelled</option>
                     </select>
@@ -2433,10 +2620,13 @@ export default function PlacementDashboard() {
                 {/* 20 CORPORATE RECRUITMENT DRIVES GRID */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
                   {filteredJobs.map((job) => {
-                    const isActive = job.drive_status === 'ACTIVE' || job.recruitment_stage === 'ACTIVE';
-                    const isUpcoming = job.drive_status === 'UPCOMING';
-                    const statusColor = isActive ? '#059669' : isUpcoming ? '#D97706' : '#64748B';
-                    const statusBg = isActive ? '#ECFDF5' : isUpcoming ? '#FEF3C7' : '#F1F5F9';
+                    const stUpper = (job.drive_status || job.recruitment_stage || 'ACTIVE').toUpperCase();
+                    const isActive = stUpper === 'ACTIVE';
+                    const isUpcoming = stUpper === 'UPCOMING';
+                    const isInProgress = stUpper === 'IN_PROGRESS';
+                    const isCancelled = stUpper === 'CANCELLED';
+                    const statusColor = isActive ? '#059669' : isInProgress ? '#2563EB' : isUpcoming ? '#D97706' : isCancelled ? '#DC2626' : '#64748B';
+                    const statusBg = isActive ? '#ECFDF5' : isInProgress ? '#EFF6FF' : isUpcoming ? '#FEF3C7' : isCancelled ? '#FEF2F2' : '#F1F5F9';
 
                     return (
                       <div
@@ -2905,32 +3095,37 @@ export default function PlacementDashboard() {
                         </tr>
                       </thead>
                       <tbody>
-                        {jobsData.map((job) => (
-                          <tr key={job.id} style={{ borderBottom: `1px solid ${isDarkMode ? '#1E293B' : '#F1F5F9'}` }}>
-                            <td style={{ padding: '12px', fontWeight: 700 }}>{job.company_name}</td>
-                            <td style={{ padding: '12px', color: '#64748B' }}>{job.job_title}</td>
-                            <td style={{ padding: '12px', fontWeight: 800, color: '#059669' }}>{job.package_lpa} LPA</td>
-                            <td style={{ padding: '12px' }}>{job.total_vacancies || 15}</td>
-                            <td style={{ padding: '12px', fontWeight: 600 }}>{job.registered_count || 12}</td>
-                            <td style={{ padding: '12px', fontWeight: 700, color: '#8B5CF6' }}>
-                              {job.package_lpa >= 40 ? 3 : job.package_lpa >= 20 ? 6 : 14}
-                            </td>
-                            <td style={{ padding: '12px' }}>
-                              <span
-                                style={{
-                                  padding: '2px 8px',
-                                  borderRadius: '6px',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  backgroundColor: job.drive_status === 'ACTIVE' ? '#ECFDF5' : '#FEF3C7',
-                                  color: job.drive_status === 'ACTIVE' ? '#059669' : '#D97706',
-                                }}
-                              >
-                                {job.drive_status || 'ACTIVE'}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
+                        {(reportsData?.company_outcomes?.length ? reportsData.company_outcomes : jobsData).map((job) => {
+                          const stUpper = (job.drive_status || 'ACTIVE').toUpperCase();
+                          const stColor = stUpper === 'ACTIVE' ? '#059669' : stUpper === 'IN_PROGRESS' ? '#2563EB' : stUpper === 'CANCELLED' ? '#DC2626' : '#D97706';
+                          const stBg = stUpper === 'ACTIVE' ? '#ECFDF5' : stUpper === 'IN_PROGRESS' ? '#EFF6FF' : stUpper === 'CANCELLED' ? '#FEF2F2' : '#FEF3C7';
+                          return (
+                            <tr key={job.id} style={{ borderBottom: `1px solid ${isDarkMode ? '#1E293B' : '#F1F5F9'}` }}>
+                              <td style={{ padding: '12px', fontWeight: 700 }}>{job.company_name}</td>
+                              <td style={{ padding: '12px', color: '#64748B' }}>{job.job_title}</td>
+                              <td style={{ padding: '12px', fontWeight: 800, color: '#059669' }}>{job.package_lpa} LPA</td>
+                              <td style={{ padding: '12px' }}>{job.total_vacancies ?? 15}</td>
+                              <td style={{ padding: '12px', fontWeight: 600 }}>{job.applicants ?? job.registered_count ?? 0}</td>
+                              <td style={{ padding: '12px', fontWeight: 700, color: '#8B5CF6' }}>
+                                {job.offers_made ?? 0}
+                              </td>
+                              <td style={{ padding: '12px' }}>
+                                <span
+                                  style={{
+                                    padding: '2px 8px',
+                                    borderRadius: '6px',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                    backgroundColor: stBg,
+                                    color: stColor,
+                                  }}
+                                >
+                                  {job.drive_status || 'ACTIVE'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

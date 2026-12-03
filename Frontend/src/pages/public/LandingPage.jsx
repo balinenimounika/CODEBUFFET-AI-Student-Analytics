@@ -313,7 +313,7 @@ export default function LandingPage() {
                 roleTitle: 'Student Experience',
                 name: 'Aarav Sharma',
                 tag: '3rd Year B.Tech CSE',
-                features: 'Personal Success Score, progress tracking, AI-curated skill roadmaps & feedback submission.',
+                features: 'Personal Score, progress tracking, AI-curated skill roadmaps & feedback submission.',
                 btnText: 'Launch Student Portal →',
                 icon: GraduationCap,
               },

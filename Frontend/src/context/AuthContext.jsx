@@ -156,12 +156,12 @@ export function AuthProvider({ children }) {
       },
       student: {
         id: 4,
-        email: 'stu-2024-042@codebuffet.edu',
-        roll_no: 'STU-2024-042',
-        name: 'Aarav Sharma',
-        full_name: 'Aarav Sharma',
+        email: '241fa04a16@gmail.com',
+        roll_no: '241FA04A16',
+        name: 'B.Sai Mahitha',
+        full_name: 'B.Sai Mahitha',
         role: 'student',
-        roleLabel: 'Student (B.Tech)',
+        roleLabel: 'Student (B.Tech CSE)',
         department: 'Computer Science & Engineering',
       },
     };
@@ -169,7 +169,7 @@ export function AuthProvider({ children }) {
       admin: { identifier: 'admin@codebuffet.edu', password: 'CodeBuffet@2026!', portalRole: 'admin' },
       mentor: { identifier: 'rajesh.kumar@codebuffet.edu', password: 'Mentor@2026!', portalRole: 'admin' },
       tpo: { identifier: 'vikram.tpo@codebuffet.edu', password: 'TPO@2026!', portalRole: 'admin' },
-      student: { identifier: 'STU-2024-042', password: 'Student@2026!', portalRole: 'student' },
+      student: { identifier: '241fa04a16@gmail.com', password: '241FA04A16', portalRole: 'student' },
     };
     const cred = credentials[roleKey] || credentials.admin;
     try {

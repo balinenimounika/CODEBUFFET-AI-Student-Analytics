@@ -20,6 +20,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from backend.database import get_db_connection, record_audit_log
 from backend.auth import get_current_user, require_roles, decode_access_token, security, hash_password
 from backend.identity_service import get_deterministic_student_name, get_deterministic_avatar_url
+from backend.placement_tiers import classify_cgpa_package
 from ml_service import calculate_student_success_score
 
 router = APIRouter(prefix="/api/institution", tags=["Institution Analytics"])
@@ -408,12 +409,12 @@ def get_digital_twin_telemetry(
             SUM(CASE WHEN (academic_risk_band = 'LOW' AND placement_risk_band = 'LOW') THEN 1 ELSE 0 END) as low_risk_count,
             SUM(CASE WHEN record_type = 'verified_profile' THEN 1 ELSE 0 END) as verified_count,
             SUM(CASE WHEN record_type = 'anonymous_cohort' THEN 1 ELSE 0 END) as benchmark_count,
-            SUM(CASE WHEN overall_attendance_pct IS NOT NULL AND cgpa IS NOT NULL AND overall_attendance_pct >= 0 AND cgpa >= 0 THEN 1 ELSE 0 END) as eligible_count,
-            SUM(CASE WHEN overall_attendance_pct IS NULL OR cgpa IS NULL THEN 1 ELSE 0 END) as excluded_count,
-            SUM(CASE WHEN cgpa >= 7.0 AND overall_attendance_pct >= 75.0 THEN 1 ELSE 0 END) as quad_top_right,
-            SUM(CASE WHEN cgpa >= 7.0 AND overall_attendance_pct < 75.0 THEN 1 ELSE 0 END) as quad_top_left,
-            SUM(CASE WHEN cgpa < 7.0 AND overall_attendance_pct >= 75.0 THEN 1 ELSE 0 END) as quad_bottom_right,
-            SUM(CASE WHEN cgpa < 7.0 AND overall_attendance_pct < 75.0 THEN 1 ELSE 0 END) as quad_bottom_left,
+            SUM(CASE WHEN success_score IS NOT NULL AND cgpa IS NOT NULL AND cgpa >= 0 THEN 1 ELSE 0 END) as eligible_count,
+            SUM(CASE WHEN success_score IS NULL OR cgpa IS NULL THEN 1 ELSE 0 END) as excluded_count,
+            SUM(CASE WHEN cgpa >= 7.0 AND success_score >= 70.0 THEN 1 ELSE 0 END) as quad_top_right,
+            SUM(CASE WHEN cgpa >= 7.0 AND success_score < 70.0 THEN 1 ELSE 0 END) as quad_top_left,
+            SUM(CASE WHEN cgpa < 7.0 AND success_score >= 70.0 THEN 1 ELSE 0 END) as quad_bottom_right,
+            SUM(CASE WHEN cgpa < 7.0 AND success_score < 70.0 THEN 1 ELSE 0 END) as quad_bottom_left,
             AVG(overall_attendance_pct) as avg_attendance,
             AVG(cgpa) as avg_cgpa,
             AVG(success_score) as avg_success_score
@@ -461,8 +462,9 @@ def get_digital_twin_telemetry(
     # Query student telemetry rows
     order_clause = "ORDER BY (CASE WHEN record_type = 'verified_profile' THEN 0 ELSE 1 END), id ASC"
     select_fields = """
-        roll_no, full_name, department, overall_attendance_pct, cgpa,
-        success_score, backlogs, academic_risk_band, placement_risk_band,
+        roll_no, full_name, section, department, overall_attendance_pct, cgpa,
+        success_score, backlogs, coding_skills, dsa_score, c_score, python_score, java_score,
+        dsa_rating, aptitude_score, academic_risk_band, placement_risk_band,
         assigned_mentor, record_type, source_provenance, data_completeness, avatar_url
     """
 
@@ -488,18 +490,26 @@ def get_digital_twin_telemetry(
             "id": r["roll_no"],
             "roll_no": r["roll_no"],
             "name": r["full_name"],
+            "section": r["section"] if "section" in r.keys() else None,
             "department": r["department"],
             "attendance": r["overall_attendance_pct"],
             "cgpa": r["cgpa"],
             "successScore": r["success_score"],
             "backlogs": r["backlogs"],
+            "codingSkills": r["coding_skills"],
+            "dsaScore": r["dsa_score"],
+            "cScore": r["c_score"],
+            "pythonScore": r["python_score"],
+            "javaScore": r["java_score"],
+            "dsaRating": r["dsa_rating"],
+            "aptitudeScore": r["aptitude_score"],
             "academicRisk": acad_band,
             "placementRisk": plac_band,
             "riskCategory": risk_cat,
             "assignedMentor": r["assigned_mentor"] or "Prof. Rajesh Kumar",
             "recordType": r["record_type"] or "anonymous_cohort",
-            "sourceProvenance": r["source_provenance"] or "Kaggle Benchmark Dataset",
-            "dataCompleteness": r["data_completeness"] or 94.1,
+            "sourceProvenance": r["source_provenance"] or "Official Section Roster",
+            "dataCompleteness": r["data_completeness"] if r["data_completeness"] is not None else 25.0,
             "avatar": r["avatar_url"],
         })
 
@@ -521,9 +531,69 @@ def get_digital_twin_telemetry(
     return resp
 
 
+@router.get("/students/lookup/{reg_no}")
+def lookup_student_by_reg_no(
+    reg_no: str,
+    current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
+):
+    """
+    Fast lookup of a student by registration number (exact match first, then prefix/partial),
+    returning name, reg_no, cgpa, section, and placement package eligibility.
+    Accessible to faculty mentors, TPO officers, and institutional administrators.
+    """
+    clean_reg = (reg_no or "").strip().upper()
+    if not clean_reg:
+        raise HTTPException(status_code=400, detail="Registration number is required.")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM students WHERE UPPER(roll_no) = %s LIMIT 1", (clean_reg,))
+    row = cursor.fetchone()
+    if not row:
+        cursor.execute(
+            "SELECT * FROM students WHERE UPPER(roll_no) LIKE %s ORDER BY roll_no ASC LIMIT 1",
+            (f"%{clean_reg}%",),
+        )
+        row = cursor.fetchone()
+    conn.close()
+
+    if not row:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No student found with registration number '{clean_reg}'.",
+        )
+
+    pkg = classify_cgpa_package(row["cgpa"])
+    return {
+        "roll_no": row["roll_no"],
+        "reg_no": row["roll_no"],
+        "name": row["full_name"],
+        "full_name": row["full_name"],
+        "cgpa": row["cgpa"],
+        "backlogs": row["backlogs"],
+        "section": row["section"],
+        "department": row["department"],
+        "year": row["year"],
+        "semester": row["semester"],
+        "c_score": row["c_score"],
+        "python_score": row["python_score"],
+        "java_score": row["java_score"],
+        "dsa_rating": row["dsa_rating"],
+        "aptitude_score": row["aptitude_score"],
+        "other_languages": row["other_languages"],
+        "future_scope": row["future_scope"],
+        "academic_risk": row["academic_risk_band"],
+        "placement_risk": row["placement_risk_band"],
+        "assigned_mentor": row["assigned_mentor"],
+        "data_completeness": row["data_completeness"],
+        "package_tier": pkg,
+    }
+
+
 @router.get("/students")
 def get_students(
     search: Optional[str] = None,
+    section: Optional[str] = None,
     risk_band: Optional[str] = None,
     academic_risk: Optional[str] = None,
     placement_risk: Optional[str] = None,
@@ -622,6 +692,10 @@ def get_students(
         base_query += " AND semester = ?"
         params.append(semester)
 
+    if section and section.strip().upper() != "ALL":
+        base_query += " AND section = %s"
+        params.append(section.strip())
+
     if year:
         base_query += " AND LOWER(year) LIKE ?"
         params.append(f"%{year.strip().lower()}%")
@@ -664,13 +738,12 @@ def get_students(
     # respect strict column ordering across the entire 50-student cohort
     if mentor and (not sort_by or sort_by in ("academic_risk", "risk", "default")):
         # High-risk students first, then medium-risk, then low-risk students. Within each risk level, prioritize students with more backlogs.
-        # Verified profiles assigned to mentor stay at the top of their respective groups or cohort as tested.
         order_clause = """ ORDER BY 
             (CASE WHEN record_type = 'verified_profile' THEN 0 ELSE 1 END) ASC,
             (CASE academic_risk_band WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END) ASC,
-            backlogs DESC,
+            COALESCE(backlogs, 0) DESC,
             cgpa ASC,
-            overall_attendance_pct ASC"""
+            COALESCE(overall_attendance_pct, 100.0) ASC"""
     elif (not record_type or record_type.lower() == "all") and (not sort_by or sort_by == "success_score") and (not sort_order or sort_order.lower() == "desc"):
         order_clause = f" ORDER BY (CASE WHEN record_type = 'verified_profile' THEN 0 ELSE 1 END), {order_col} {order_dir}"
     else:
@@ -762,17 +835,19 @@ def get_students(
 
     def _compute_risk_factor(row):
         factors = []
-        if row["backlogs"] > 0:
+        if row["backlogs"] is not None and row["backlogs"] > 0:
             factors.append(f"{row['backlogs']} active backlog(s)")
-        if row["overall_attendance_pct"] < 75.0:
+        if row["overall_attendance_pct"] is not None and row["overall_attendance_pct"] < 75.0:
             factors.append(f"Attendance shortage ({row['overall_attendance_pct']}%)")
-        if row["cgpa"] < 6.5:
+        if row["cgpa"] is not None and row["cgpa"] < 6.5:
             factors.append(f"Low CGPA ({row['cgpa']})")
-        if row["coding_skills"] < 5.0 or row["dsa_score"] < 5.0:
+        if (row["coding_skills"] is not None and row["coding_skills"] < 5.0) or (row["dsa_score"] is not None and row["dsa_score"] < 5.0):
             factors.append("DSA / Coding proficiency gap")
-        if row["lms_assignment_completion_pct"] < 65.0:
+        if row["lms_assignment_completion_pct"] is not None and row["lms_assignment_completion_pct"] < 65.0:
             factors.append("Low LMS velocity")
         if not factors:
+            if row["data_completeness"] is not None and row["data_completeness"] < 50.0:
+                return f"CGPA-verified (Section {row['section'] or 'N/A'}); additional telemetry pending"
             return "None (On-track Tier-1 candidate)"
         return " & ".join(factors[:2])
 
@@ -810,6 +885,7 @@ def get_students(
             "id": r["roll_no"],
             "roll_no": r["roll_no"],
             "name": (r["full_name"] if r["full_name"] and not str(r["full_name"]).startswith("Benchmark") and not str(r["full_name"]).startswith("Student ") else get_deterministic_student_name(r["roll_no"])),
+            "section": r["section"] if "section" in r.keys() else None,
             "department": r["department"],
             "year": r["year"],
             "semester": r["semester"],
@@ -817,13 +893,14 @@ def get_students(
             "attendance": r["overall_attendance_pct"],
             "backlogs": r["backlogs"],
             "lmsCompletion": r["lms_assignment_completion_pct"],
-            "lmsLoginsPerWeek": r["lms_logins_per_week"] if "lms_logins_per_week" in r.keys() else 8,
+            "lmsLoginsPerWeek": r["lms_logins_per_week"] if "lms_logins_per_week" in r.keys() else None,
             "successScore": r["success_score"],
             "scoreBand": _compute_score_band(r["success_score"]),
             "academicRisk": r["academic_risk_band"],
             "academicRiskProb": r["academic_risk_prob"],
             "placementRisk": r["placement_risk_band"],
             "placementRiskProb": r["placement_risk_prob"],
+            "packageTier": classify_cgpa_package(r["cgpa"]),
             "topRiskFactor": _compute_risk_factor(r),
             "assignedMentor": (r["assigned_mentor"] if "assigned_mentor" in r.keys() and r["assigned_mentor"] else "Prof. Rajesh Kumar"),
             "avatar": (r["avatar_url"] if r["avatar_url"] else get_deterministic_avatar_url(r["roll_no"])),
@@ -831,9 +908,9 @@ def get_students(
             "dsaScore": r["dsa_score"],
             "aptitudeScore": r["aptitude_score"],
             "communicationSkills": r["communication_skills"],
-            "recordType": r["record_type"] if "record_type" in r.keys() else "anonymous_cohort",
-            "sourceProvenance": r["source_provenance"] if "source_provenance" in r.keys() else "Kaggle Benchmark Dataset",
-            "dataCompleteness": r["data_completeness"] if "data_completeness" in r.keys() else 94.1,
+            "recordType": r["record_type"] if "record_type" in r.keys() else "verified_profile",
+            "sourceProvenance": r["source_provenance"] if "source_provenance" in r.keys() else "Official Section Roster",
+            "dataCompleteness": r["data_completeness"] if "data_completeness" in r.keys() and r["data_completeness"] is not None else 25.0,
             "placementStatus": r["placement_status"] if "placement_status" in r.keys() else 0,
             "isApproved": r["roll_no"].upper() in approved_roll_set,
             "pendingInterventions": pending_interventions_map.get(r["roll_no"].upper(), 0),
@@ -925,6 +1002,26 @@ def enroll_faculty_mentor(
     ))
     new_id = cursor.fetchone()["id"]
 
+    assigned_cnt = 0
+    if acc_status == "ACTIVE":
+        cursor.execute(
+            "SELECT full_name FROM users WHERE role = 'mentor' AND (status IS NULL OR status = 'ACTIVE') ORDER BY id ASC"
+        )
+        active_mentors = [r["full_name"] for r in cursor.fetchall()]
+        if active_mentors:
+            cursor.execute("SELECT roll_no FROM students ORDER BY roll_no ASC")
+            all_rolls = [r["roll_no"] for r in cursor.fetchall()]
+            m_count = len(active_mentors)
+            for idx, m_name in enumerate(active_mentors):
+                chunk = [all_rolls[i] for i in range(idx, len(all_rolls), m_count)]
+                if chunk:
+                    cursor.execute(
+                        "UPDATE students SET assigned_mentor = %s WHERE roll_no = ANY(%s)",
+                        (m_name, chunk),
+                    )
+                    if m_name == full_name:
+                        assigned_cnt = len(chunk)
+
     record_audit_log(
         conn,
         current_user.get("email"),
@@ -949,7 +1046,7 @@ def enroll_faculty_mentor(
             "department": dept,
             "designation": designation,
             "role": "mentor",
-            "assigned_students_count": 0,
+            "assigned_students_count": assigned_cnt,
             "open_interventions_count": 0,
             "status": acc_status
         }
@@ -1155,19 +1252,22 @@ async def export_students_csv(
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow([
-        "Roll Number", "Full Name", "Department", "Record Type", "Source Provenance",
-        "CGPA", "Attendance (%)", "Backlogs", "Success Score", "Academic Risk",
+        "Roll Number", "Full Name", "Section", "Department", "Record Type", "Source Provenance",
+        "CGPA", "Eligible Package (LPA)", "Attendance (%)", "Backlogs", "Success Score", "Academic Risk",
         "Placement Risk", "Assigned Mentor", "Data Completeness (%)"
     ])
 
     for r in rows:
+        pkg = classify_cgpa_package(r["cgpa"])
         writer.writerow([
             r["roll_no"],
             r["full_name"],
+            r["section"] if "section" in r.keys() else "",
             r["department"],
             r["record_type"],
             r["source_provenance"],
             r["cgpa"],
+            pkg["package_lpa"],
             r["overall_attendance_pct"],
             r["backlogs"],
             r["success_score"],
@@ -1912,23 +2012,27 @@ async def simulate_cohort_intervention(
         if s["placement_risk_band"] == "LOW":
             baseline_plac_ready += 1
 
-        # Projected metrics
-        boosted_att = min(100.0, s["overall_attendance_pct"] + req.attendance_boost)
-        boosted_coding = min(10.0, s["coding_skills"] + req.dsa_coding_boost)
-        boosted_dsa = min(10.0, s["dsa_score"] + req.dsa_coding_boost)
-        boosted_lms = min(100.0, s["lms_assignment_completion_pct"] + req.lms_velocity_boost)
+        # Projected metrics (safely guard missing telemetry for partial CSV records)
+        curr_att = float(s["overall_attendance_pct"]) if s["overall_attendance_pct"] is not None else 75.0
+        curr_coding = float(s["coding_skills"]) if s["coding_skills"] is not None else 6.0
+        curr_backlogs = int(s["backlogs"]) if s["backlogs"] is not None else 0
+        curr_cgpa = float(s["cgpa"] or 0.0)
+        curr_score = float(s["success_score"] or 0.0)
+
+        boosted_att = min(100.0, curr_att + req.attendance_boost)
+        boosted_coding = min(10.0, curr_coding + req.dsa_coding_boost)
 
         # Projected academic risk
-        sim_acad_prob = min(0.95, max(0.05, 0.15 + (s["backlogs"] * 0.22) + (max(0, 7.0 - s["cgpa"]) * 0.12) - ((boosted_att - s["overall_attendance_pct"]) * 0.005)))
+        sim_acad_prob = min(0.95, max(0.05, 0.15 + (curr_backlogs * 0.22) + (max(0, 7.0 - curr_cgpa) * 0.12) - ((boosted_att - curr_att) * 0.005)))
         sim_acad_band = "HIGH" if sim_acad_prob >= 0.6 else ("MEDIUM" if sim_acad_prob >= 0.3 else "LOW")
 
         # Projected placement risk
-        sim_plac_prob = min(0.95, max(0.05, 0.10 + (max(0, 6.0 - boosted_coding) * 0.12) + (max(0, 6.5 - s["cgpa"]) * 0.10)))
+        sim_plac_prob = min(0.95, max(0.05, 0.10 + (max(0, 6.0 - boosted_coding) * 0.12) + (max(0, 6.5 - curr_cgpa) * 0.10)))
         sim_plac_band = "HIGH" if sim_plac_prob >= 0.6 else ("MEDIUM" if sim_plac_prob >= 0.3 else "LOW")
 
         # Projected score
         score_delta = (req.attendance_boost * 0.15) + (req.dsa_coding_boost * 2.5) + (req.lms_velocity_boost * 0.12)
-        sim_score = min(99.0, s["success_score"] + score_delta)
+        sim_score = min(99.0, curr_score + score_delta)
 
         if sim_acad_band == "HIGH":
             projected_high_acad += 1

@@ -28,7 +28,7 @@ const DEMO_ROLES = [
     icon: Building2,
     color: '#2563EB',
     path: '/institution/dashboard',
-    desc: 'Campus executive analytics, 50k cohort distribution, cross-department risk metrics & institutional governance.',
+    desc: 'Campus executive analytics, 1,355 CSE students across 22 sections & institutional governance.',
   },
   {
     key: 'mentor',
@@ -42,7 +42,7 @@ const DEMO_ROLES = [
     icon: Award,
     color: '#8B5CF6',
     path: '/mentor/dashboard',
-    desc: 'Assigned mentee caseload monitoring, active backlog interventions & AI academic mentoring copilot.',
+    desc: 'Student Reg No lookup, mentee caseload monitoring & AI academic mentoring copilot.',
   },
   {
     key: 'tpo',
@@ -56,31 +56,63 @@ const DEMO_ROLES = [
     icon: Briefcase,
     color: '#D97706',
     path: '/placement/dashboard',
-    desc: 'Placement pipeline, eligibility matching & company recruitment funnel.',
+    desc: 'CGPA package tier allocation, skill eligibility, drives & placement funnel.',
   },
   {
     key: 'student',
     portalRole: 'student',
     label: 'Student',
     badge: 'DEMO ACCESS',
-    name: 'Aarav Sharma',
-    staffId: 'STU-2024-042',
-    email: 'stu-2024-042@codebuffet.edu',
-    password: 'Student@2026!',
+    name: 'B.Sai Mahitha',
+    staffId: '241FA04A16',
+    email: '241fa04a16@gmail.com',
+    password: '241FA04A16',
     icon: GraduationCap,
     color: '#10B981',
     path: '/student/dashboard',
-    desc: 'Personal success cockpit, academic risk factors, What-If simulation & AI assistant.',
+    desc: 'Personal CSE cockpit, C/Python/Java/DSA telemetry, eligible LPA packages & AI assistant.',
   },
 ];
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { loginWithDemo, authLoading } = useAuth();
+  const { login, loginWithDemo, authLoading } = useAuth();
 
-  const [selectedDemoKey, setSelectedDemoKey] = useState('admin');
+  const [selectedDemoKey, setSelectedDemoKey] = useState('student');
+  const [identifierInput, setIdentifierInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
   const [error, setError] = useState('');
   const [launchingRole, setLaunchingRole] = useState(null);
+
+  const handleManualLogin = async (e) => {
+    e.preventDefault();
+    const idVal = identifierInput.trim();
+    const pwVal = passwordInput.trim();
+    if (!idVal || !pwVal) {
+      setError('Please enter both Email / Registration Number and Password.');
+      return;
+    }
+    setError('');
+    setLaunchingRole('manual');
+    try {
+      const res = await login(idVal, pwVal);
+      if (res?.user) {
+        if (res.user.role === 'student') {
+          navigate('/student/dashboard');
+        } else if (res.user.role === 'mentor') {
+          navigate('/mentor/dashboard');
+        } else if (res.user.role === 'tpo') {
+          navigate('/placement/dashboard');
+        } else {
+          navigate('/institution/dashboard');
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Invalid credentials. For students use <regno>@gmail.com and <regno> as password.');
+    } finally {
+      setLaunchingRole(null);
+    }
+  };
 
   // Execute Demo Login using existing backend authentication endpoint
   const handleLaunchDemo = async (roleKey) => {
@@ -242,6 +274,88 @@ export default function LoginPage() {
               <div>{error}</div>
             </div>
           )}
+
+          {/* Direct Student / Staff Email & Password Sign-In Form */}
+          <form
+            onSubmit={handleManualLogin}
+            style={{
+              padding: '14px 16px',
+              borderRadius: '12px',
+              border: '1px solid #E2E8F0',
+              backgroundColor: '#F8FAFC',
+              marginBottom: '1.15rem',
+            }}
+          >
+            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0F172A', marginBottom: '8px' }}>
+              Sign In with Email / Reg No &amp; Password
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+              <input
+                type="text"
+                placeholder="e.g. 241fa04a16@gmail.com"
+                value={identifierInput}
+                onChange={(e) => setIdentifierInput(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #CBD5E1',
+                  backgroundColor: '#FFFFFF',
+                  fontSize: '0.82rem',
+                  outline: 'none',
+                }}
+              />
+              <input
+                type="password"
+                placeholder="Password (e.g. 241FA04A16)"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #CBD5E1',
+                  backgroundColor: '#FFFFFF',
+                  fontSize: '0.82rem',
+                  outline: 'none',
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.72rem', color: '#64748B' }}>
+                Students: email <code>&lt;regno&gt;@gmail.com</code>, password <code>&lt;regno&gt;</code>
+              </span>
+              <button
+                type="submit"
+                disabled={authLoading}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: '#0F172A',
+                  color: '#FFFFFF',
+                  fontSize: '0.80rem',
+                  fontWeight: 700,
+                  cursor: authLoading ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                {launchingRole === 'manual' ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>Signing In...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign In</span>
+                    <ArrowRight size={14} />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
 
           {/* 4 Demo Role Selection Cards */}
           <div style={{ marginBottom: '1rem' }}>
@@ -471,7 +585,7 @@ export default function LoginPage() {
         style={{
           flex: '1 1 48%',
           position: 'relative',
-          backgroundImage: `linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, rgba(15, 23, 42, 0.20) 60%, rgba(15, 23, 42, 0.35) 100%), url('/assets/images/campus_day_login.jpg')`,
+          backgroundImage: `linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, rgba(15, 23, 42, 0.20) 60%, rgba(15, 23, 42, 0.35) 100%), url('/assets/images/campus_login_hero.jpg')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
@@ -542,7 +656,7 @@ export default function LoginPage() {
               <div style={{ fontSize: '0.90rem', fontWeight: 700, color: '#0F172A' }}>
                 Student Success Intelligence
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B' }}>50,008 student records analyzed</div>
+              <div style={{ fontSize: '0.72rem', color: '#64748B' }}>1,355 student records analyzed</div>
             </div>
           </div>
 
