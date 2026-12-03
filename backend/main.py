@@ -6,9 +6,11 @@ Student Success Intelligence Platform Backend Service
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
+from backend.cache import invalidate_all_data_caches
 from backend.database import check_db_connection, engine, init_db, seed_initial_data
 from backend.routes.auth_routes import router as auth_router
 from backend.routes.institution_routes import router as institution_router
@@ -86,6 +88,32 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+_READONLY_POST_PATHS = {
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/api/institution/simulate-cohort",
+    "/api/institution/mentor/ai-copilot",
+    "/api/placement/match",
+    "/api/student/simulate",
+}
+
+
+@app.middleware("http")
+async def cache_invalidation_middleware(request: Request, call_next):
+    response = await call_next(request)
+    if (
+        request.method in ("POST", "PUT", "PATCH", "DELETE")
+        and response.status_code < 400
+        and request.url.path not in _READONLY_POST_PATHS
+    ):
+        include_users = any(
+            seg in request.url.path
+            for seg in ("/approvals", "/auth/register", "/mentors", "/placement-officers", "/password")
+        )
+        invalidate_all_data_caches(include_users=include_users)
+    return response
 
 
 app.include_router(auth_router)
@@ -95,7 +123,7 @@ app.include_router(placement_router)
 
 
 @app.get("/api/health")
-async def health_check():
+def health_check():
     db_status = "Neon PostgreSQL Operational"
     db_connected = False
     try:
@@ -114,7 +142,7 @@ async def health_check():
 
 
 @app.get("/api/health/db")
-async def database_health_check():
+def database_health_check():
     """Verifies live Neon PostgreSQL connectivity without exposing credentials."""
     try:
         info = check_db_connection()

@@ -8,6 +8,7 @@ and placement analytics.
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel
 from fastapi import APIRouter, HTTPException, Depends, status, Query
+from backend.cache import cached_endpoint
 from backend.database import get_db_connection, record_audit_log
 from backend.auth import require_roles, get_current_user, hash_password, verify_password
 from backend.placement_tiers import PACKAGE_TIERS, classify_cgpa_package
@@ -144,7 +145,8 @@ class PasswordChangeRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 @router.get("/jobs")
-async def list_placement_jobs(
+@cached_endpoint(namespace="placement", ttl_seconds=45.0)
+def list_placement_jobs(
     search: Optional[str] = None,
     department: Optional[str] = None,
     status: Optional[str] = None,
@@ -209,7 +211,7 @@ async def list_placement_jobs(
 
 
 @router.get("/jobs/{job_id}")
-async def get_placement_job(
+def get_placement_job(
     job_id: int,
     current_user: dict = Depends(get_current_user)
 ):
@@ -230,7 +232,7 @@ async def get_placement_job(
 
 
 @router.post("/jobs")
-async def create_placement_job(
+def create_placement_job(
     req: JobCreateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -292,7 +294,7 @@ async def create_placement_job(
 
 
 @router.put("/jobs/{job_id}")
-async def update_placement_job(
+def update_placement_job(
     job_id: int,
     req: JobUpdateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
@@ -338,7 +340,7 @@ async def update_placement_job(
 
 
 @router.patch("/jobs/{job_id}/status")
-async def update_job_status(
+def update_job_status(
     job_id: int,
     req: DriveStatusUpdateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
@@ -385,7 +387,8 @@ async def update_job_status(
 # ---------------------------------------------------------------------------
 
 @router.get("/candidates")
-async def list_placement_candidates(
+@cached_endpoint(namespace="placement", ttl_seconds=45.0)
+def list_placement_candidates(
     page: int = 1,
     limit: int = 50,
     search: Optional[str] = None,
@@ -652,7 +655,8 @@ STAGE_NORMALIZATION = {
 
 
 @router.get("/pipeline")
-async def list_recruitment_pipeline(
+@cached_endpoint(namespace="placement", ttl_seconds=45.0)
+def list_recruitment_pipeline(
     job_id: Optional[int] = None,
     stage: Optional[str] = None,
     department: Optional[str] = None,
@@ -718,7 +722,7 @@ async def list_recruitment_pipeline(
 
 
 @router.post("/pipeline/stage")
-async def update_pipeline_stage(
+def update_pipeline_stage(
     req: StageUpdateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -782,7 +786,7 @@ async def update_pipeline_stage(
 
 
 @router.get("/pipeline/history/{application_id}")
-async def get_pipeline_stage_history(
+def get_pipeline_stage_history(
     application_id: int,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -805,7 +809,7 @@ async def get_pipeline_stage_history(
 # ---------------------------------------------------------------------------
 
 @router.post("/match")
-async def match_candidate_to_job(
+def match_candidate_to_job(
     req: CandidateMatchRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin", "student"]))
 ):
@@ -1035,7 +1039,7 @@ async def match_candidate_to_job(
 # ---------------------------------------------------------------------------
 
 @router.get("/interviews")
-async def list_mock_interviews(
+def list_mock_interviews(
     status: Optional[str] = None,
     search: Optional[str] = None,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
@@ -1067,7 +1071,7 @@ async def list_mock_interviews(
 
 
 @router.post("/interviews")
-async def schedule_mock_interview(
+def schedule_mock_interview(
     req: MockInterviewCreateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -1123,7 +1127,7 @@ async def schedule_mock_interview(
 
 
 @router.put("/interviews/{interview_id}")
-async def update_mock_interview(
+def update_mock_interview(
     interview_id: int,
     req: MockInterviewUpdateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
@@ -1168,7 +1172,7 @@ async def update_mock_interview(
 
 
 @router.delete("/interviews/{interview_id}")
-async def delete_mock_interview(
+def delete_mock_interview(
     interview_id: int,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -1189,7 +1193,8 @@ async def delete_mock_interview(
 # ---------------------------------------------------------------------------
 
 @router.get("/benchmarks")
-async def get_placement_skill_benchmarks(
+@cached_endpoint(namespace="placement", ttl_seconds=60.0)
+def get_placement_skill_benchmarks(
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
     """
@@ -1371,7 +1376,7 @@ async def get_placement_skill_benchmarks(
 # ---------------------------------------------------------------------------
 
 @router.get("/reports")
-async def get_placement_reports(
+def get_placement_reports(
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
     """
@@ -1482,7 +1487,7 @@ async def get_placement_reports(
 # ---------------------------------------------------------------------------
 
 @router.get("/settings")
-async def get_placement_settings(
+def get_placement_settings(
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
     """Returns TPO profile settings, academic year, and notification preferences."""
@@ -1514,7 +1519,7 @@ async def get_placement_settings(
 
 
 @router.put("/settings")
-async def update_placement_settings(
+def update_placement_settings(
     req: PlacementSettingsUpdateRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -1552,7 +1557,7 @@ async def update_placement_settings(
 
 
 @router.post("/settings/password")
-async def change_officer_password(
+def change_officer_password(
     req: PasswordChangeRequest,
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
@@ -1600,7 +1605,8 @@ async def change_officer_password(
 # ---------------------------------------------------------------------------
 
 @router.get("/analytics")
-async def get_placement_analytics(
+@cached_endpoint(namespace="placement", ttl_seconds=60.0)
+def get_placement_analytics(
     current_user: dict = Depends(require_roles(["tpo", "admin"]))
 ):
     """
@@ -1706,7 +1712,7 @@ async def get_placement_analytics(
 
 
 @router.get("/cgpa-tiers")
-async def get_cgpa_package_tiers(
+def get_cgpa_package_tiers(
     tier: Optional[str] = None,
     section: Optional[str] = None,
     search: Optional[str] = None,

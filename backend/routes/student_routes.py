@@ -9,6 +9,7 @@ from typing import Optional
 from datetime import datetime, date
 from pydantic import BaseModel
 from fastapi import APIRouter, HTTPException, Depends, status
+from backend.cache import cached_endpoint
 from backend.database import get_db_connection, record_audit_log
 from backend.auth import get_current_user
 from backend.placement_tiers import classify_cgpa_package
@@ -152,6 +153,7 @@ class SimulationRequest(BaseModel):
 
 
 @router.get("/dashboard")
+@cached_endpoint(namespace="student", ttl_seconds=45.0, key_by_user=True)
 def get_student_dashboard(
     roll_no: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
@@ -351,6 +353,7 @@ class AIAssistantRequest(BaseModel):
 
 
 @router.get("/history")
+@cached_endpoint(namespace="student", ttl_seconds=45.0, key_by_user=True)
 def get_student_history(
     roll_no: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
@@ -426,6 +429,7 @@ def get_student_history(
 
 
 @router.get("/tasks")
+@cached_endpoint(namespace="student", ttl_seconds=45.0, key_by_user=True)
 def get_student_tasks(
     roll_no: Optional[str] = None,
     current_user: dict = Depends(get_current_user)

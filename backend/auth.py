@@ -14,6 +14,7 @@ from fastapi import HTTPException, Security, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from dotenv import load_dotenv
+from backend.cache import ttl_get, ttl_set
 
 # Resolve repository root and load .env
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -112,11 +113,12 @@ def decode_access_token(token: str) -> Dict[str, Any]:
         )
 
 
-async def get_current_user(
+def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Security(security)
 ) -> Dict[str, Any]:
     """
     FastAPI dependency to extract and verify the current authenticated user from the Authorization header.
+    Uses a short 30s TTL cache for account status checks to avoid redundant remote DB round-trips.
     """
     if not credentials:
         raise HTTPException(
@@ -133,35 +135,40 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Server-side verification of account status (pending/rejected accounts denied API access)
-    try:
-        from backend.database import get_db_connection
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT status, role, email FROM users WHERE id = ?", (user_id,))
-        user_row = cursor.fetchone()
-        conn.close()
-        if user_row:
-            u_status = user_row["status"] if "status" in user_row.keys() and user_row["status"] else "ACTIVE"
-            if u_status == "PENDING_APPROVAL":
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Account pending administrative verification. Your institutional account requires approval before you can access the dashboard. Please contact your Institution Officer/Admin."
-                )
-            if u_status in ["REJECTED", "INACTIVE", "SUSPENDED"]:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="This account has been rejected or deactivated. Please contact your Institution Officer/Admin."
-                )
-    except HTTPException:
-        raise
-    except Exception:
-        pass
+    # Server-side verification of account status (cached 30s, invalidated on status mutations)
+    cache_key = str(user_id)
+    u_status = ttl_get("user_status", cache_key)
+    if u_status is None:
+        try:
+            from backend.database import get_db_connection
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT status, role, email FROM users WHERE id = ?", (user_id,))
+            user_row = cursor.fetchone()
+            conn.close()
+            if user_row:
+                u_status = user_row["status"] if "status" in user_row.keys() and user_row["status"] else "ACTIVE"
+            else:
+                u_status = "ACTIVE"
+            ttl_set("user_status", cache_key, u_status, ttl_seconds=30.0)
+        except Exception:
+            u_status = "ACTIVE"
+
+    if u_status == "PENDING_APPROVAL":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account pending administrative verification. Your institutional account requires approval before you can access the dashboard. Please contact your Institution Officer/Admin."
+        )
+    if u_status in ["REJECTED", "INACTIVE", "SUSPENDED"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been rejected or deactivated. Please contact your Institution Officer/Admin."
+        )
 
     return payload
 
 
-async def get_optional_current_user(
+def get_optional_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Security(security)
 ) -> Optional[Dict[str, Any]]:
     """
@@ -180,7 +187,7 @@ def require_roles(allowed_roles: list[str]):
     FastAPI dependency factory enforcing server-side role-based authorization.
     Verifies that the authenticated token holder possesses one of the allowed institutional roles.
     """
-    async def role_verifier(current_user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    def role_verifier(current_user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
         user_role = current_user.get("role")
         if user_role not in allowed_roles:
             raise HTTPException(

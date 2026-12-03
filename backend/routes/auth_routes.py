@@ -55,7 +55,7 @@ class LoginResponse(BaseModel):
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
-async def register(req: RegisterRequest):
+def register(req: RegisterRequest):
     """
     Registers a new user in the CODEBUFFET platform.
     Enforces password strength, email uniqueness, phone validation,
@@ -243,7 +243,7 @@ async def register(req: RegisterRequest):
 
 
 @router.post("/login", response_model=LoginResponse)
-async def login(req: LoginRequest):
+def login(req: LoginRequest):
     """
     Authenticates user via identifier (email or roll number) and password.
     Returns signed JWT access token and user metadata.
@@ -351,7 +351,7 @@ async def login(req: LoginRequest):
 
 
 @router.post("/logout")
-async def logout():
+def logout():
     """
     Stateless JWT logout acknowledgment. Client removes token from storage.
     """
@@ -359,7 +359,7 @@ async def logout():
 
 
 @router.get("/me")
-async def get_profile(current_user: dict = Depends(get_current_user)):
+def get_profile(current_user: dict = Depends(get_current_user)):
     """
     Returns verified profile data for the current Bearer token holder.
     """

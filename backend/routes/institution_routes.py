@@ -17,6 +17,7 @@ import pandas as pd
 from pydantic import BaseModel, EmailStr
 from fastapi import APIRouter, Query, HTTPException, Depends, status, Response, Security
 from fastapi.security import HTTPAuthorizationCredentials
+from backend.cache import cached_endpoint
 from backend.database import get_db_connection, record_audit_log
 from backend.auth import get_current_user, require_roles, decode_access_token, security, hash_password
 from backend.identity_service import get_deterministic_student_name, get_deterministic_avatar_url
@@ -118,7 +119,8 @@ class CohortSimulationRequest(BaseModel):
 
 
 @router.get("/summary")
-async def get_institution_summary(
+@cached_endpoint(namespace="institution", ttl_seconds=60.0)
+def get_institution_summary(
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
     """
@@ -129,11 +131,7 @@ async def get_institution_summary(
     conn = get_db_connection()
     c = conn.cursor()
 
-    # Total database count
-    c.execute("SELECT COUNT(*) AS total_count FROM students")
-    total_count = c.fetchone()["total_count"]
-
-    # Segmentation by record_type
+    # Segmentation by record_type (total computed in Python to save a DB round-trip)
     c.execute("""
         SELECT 
             record_type,
@@ -146,6 +144,7 @@ async def get_institution_summary(
         GROUP BY record_type
     """)
     type_rows = {r["record_type"]: dict(r) for r in c.fetchall()}
+    total_count = sum((row.get("cnt") or 0) for row in type_rows.values())
 
     empty_bucket = {
         "cnt": 0, "avg_score": None, "at_risk_cnt": 0, "plac_ready_cnt": 0, "att_shortage_cnt": 0
@@ -209,7 +208,7 @@ async def get_institution_summary(
 
 
 @router.get("/analytics/cohort")
-async def get_cohort_analytics(
+def get_cohort_analytics(
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
     """
@@ -259,7 +258,8 @@ async def get_cohort_analytics(
 
 
 @router.get("/departments")
-async def get_department_scores(
+@cached_endpoint(namespace="institution", ttl_seconds=60.0)
+def get_department_scores(
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
     """
@@ -305,7 +305,8 @@ async def get_department_scores(
 
 
 @router.get("/trends")
-async def get_success_trends(
+@cached_endpoint(namespace="institution", ttl_seconds=60.0)
+def get_success_trends(
     range_filter: str = "Last 6 Months",
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -330,6 +331,7 @@ async def get_success_trends(
 
 
 @router.get("/students/telemetry")
+@cached_endpoint(namespace="institution", ttl_seconds=60.0)
 def get_digital_twin_telemetry(
     search: Optional[str] = None,
     risk_band: Optional[str] = None,
@@ -591,6 +593,7 @@ def lookup_student_by_reg_no(
 
 
 @router.get("/students")
+@cached_endpoint(namespace="institution", ttl_seconds=45.0)
 def get_students(
     search: Optional[str] = None,
     section: Optional[str] = None,
@@ -1165,7 +1168,7 @@ def get_placement_officers(
 
 
 @router.get("/students/export")
-async def export_students_csv(
+def export_students_csv(
     search: Optional[str] = None,
     risk_band: Optional[str] = None,
     academic_risk: Optional[str] = None,
@@ -1368,7 +1371,7 @@ def create_student(
 
 
 @router.post("/students/assign-mentor")
-async def assign_mentor(
+def assign_mentor(
     req: MentorAssignRequest,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -1406,6 +1409,7 @@ async def assign_mentor(
 
 
 @router.get("/mentors")
+@cached_endpoint(namespace="institution", ttl_seconds=60.0)
 def get_mentors(
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -1448,7 +1452,8 @@ def get_mentors(
 
 
 @router.get("/mentor/summary")
-async def get_mentor_summary(
+@cached_endpoint(namespace="institution", ttl_seconds=45.0, key_by_user=True)
+def get_mentor_summary(
     mentor: Optional[str] = None,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -1537,7 +1542,7 @@ async def get_mentor_summary(
 
 
 @router.get("/interventions")
-async def list_interventions(
+def list_interventions(
     mentor: Optional[str] = None,
     category: Optional[str] = None,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
@@ -1573,7 +1578,7 @@ async def list_interventions(
 
 
 @router.post("/interventions")
-async def create_intervention(
+def create_intervention(
     req: InterventionCreateRequest,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -1619,7 +1624,7 @@ async def create_intervention(
 
 
 @router.post("/interventions/{task_id}/toggle")
-async def toggle_institution_intervention(
+def toggle_institution_intervention(
     task_id: int,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -1654,7 +1659,7 @@ async def toggle_institution_intervention(
 
 
 @router.post("/interventions/{task_id}/approve")
-async def approve_intervention_by_id(
+def approve_intervention_by_id(
     task_id: int,
     current_user: dict = Depends(require_roles(["admin", "mentor"]))
 ):
@@ -1731,7 +1736,7 @@ async def approve_intervention_by_id(
 
 
 @router.post("/students/{roll_no}/approve-intervention")
-async def approve_student_intervention(
+def approve_student_intervention(
     roll_no: str,
     current_user: dict = Depends(require_roles(["admin", "mentor"]))
 ):
@@ -1879,7 +1884,7 @@ async def approve_student_intervention(
 
 
 @router.post("/students/{roll_no}/verify")
-async def verify_student_profile(
+def verify_student_profile(
     roll_no: str,
     req: Optional[StudentVerifyRequest] = None,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
@@ -1963,7 +1968,7 @@ async def verify_student_profile(
 
 
 @router.post("/simulate-cohort")
-async def simulate_cohort_intervention(
+def simulate_cohort_intervention(
     req: CohortSimulationRequest,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -2072,7 +2077,8 @@ async def simulate_cohort_intervention(
 
 
 @router.get("/model-status")
-async def get_model_status(
+@cached_endpoint(namespace="institution", ttl_seconds=120.0)
+def get_model_status(
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
     """
@@ -2141,7 +2147,7 @@ async def get_model_status(
 
 
 @router.get("/students/{roll_no}/history")
-async def get_institution_student_history(
+def get_institution_student_history(
     roll_no: str,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -2181,7 +2187,7 @@ async def get_institution_student_history(
 
 
 @router.post("/mentor/ai-copilot")
-async def mentor_ai_copilot(
+def mentor_ai_copilot(
     req: MentorAICopilotRequest,
     current_user: dict = Depends(require_roles(["admin", "mentor", "tpo"]))
 ):
@@ -2369,7 +2375,7 @@ class AccountApprovalActionRequest(BaseModel):
 
 
 @router.get("/approvals/pending")
-async def get_pending_approvals(
+def get_pending_approvals(
     status_filter: Optional[str] = Query("PENDING_APPROVAL", description="Status filter: PENDING_APPROVAL, ACTIVE, REJECTED, ALL"),
     role_filter: Optional[str] = Query(None, description="Role filter: mentor, admin, tpo, student, ALL"),
     current_user: dict = Depends(require_roles(["admin"]))
@@ -2469,7 +2475,7 @@ async def get_pending_approvals(
 
 
 @router.post("/approvals/{user_id}/action")
-async def process_account_approval(
+def process_account_approval(
     user_id: int,
     req: AccountApprovalActionRequest,
     current_user: dict = Depends(require_roles(["admin"]))
