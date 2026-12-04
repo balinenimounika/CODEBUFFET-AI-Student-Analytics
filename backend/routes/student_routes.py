@@ -382,9 +382,11 @@ def get_student_history(
     rows = [dict(r) for r in c.fetchall()]
     conn.close()
 
-    # Organize by metric
+    # Organize by metric (completed Sem 1 - Sem 4 only)
     history_by_metric = {}
     for r in rows:
+        if r["semester"] is not None and int(r["semester"]) > 4:
+            continue
         m = r["metric_type"]
         if m not in history_by_metric:
             history_by_metric[m] = []
@@ -395,7 +397,7 @@ def get_student_history(
             "notes": r["notes"]
         })
 
-    # If no explicit semester snapshots exist yet for imported students, compute trajectory up to current semester
+    # If no explicit semester snapshots exist yet for imported students, compute trajectory across Sem 1 - Sem 4
     if not rows:
         c2 = conn = get_db_connection()
         cur2 = c2.cursor()
@@ -408,7 +410,8 @@ def get_student_history(
         if st:
             cur_cgpa = float(st["cgpa"] or 7.5)
             cur_score = float(st["success_score"] or round(cur_cgpa * 10.0, 1))
-            max_sem = max(3, min(8, int(st["semester"] or 5)))
+            raw_sem = int(st["semester"] or 5)
+            max_sem = max(3, min(4, raw_sem - 1 if raw_sem >= 5 else raw_sem))
             cgpa_series = []
             score_series = []
             for s in range(1, max_sem + 1):

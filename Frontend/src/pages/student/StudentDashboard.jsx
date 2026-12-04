@@ -487,12 +487,12 @@ export default function StudentDashboard() {
   const filteredCompletedTasks = completedTasks.filter(matchesFilters);
   const filteredNoDueDateTasks = noDueDateTasks.filter(matchesFilters);
 
-  // Prepare chart series from historyData (with client-side fallback from live CGPA & Score)
+  // Prepare chart series from historyData (completed Sem 1 - Sem 4 only, with client-side fallback from live CGPA & Score)
   const chartData = useMemo(() => {
     if (historyData && (historyData.cgpa?.length || historyData.success_score?.length)) {
       const semNums = new Set();
-      (historyData.cgpa || []).forEach((x) => x.semester && semNums.add(x.semester));
-      (historyData.success_score || []).forEach((x) => x.semester && semNums.add(x.semester));
+      (historyData.cgpa || []).forEach((x) => x.semester && x.semester <= 4 && semNums.add(x.semester));
+      (historyData.success_score || []).forEach((x) => x.semester && x.semester <= 4 && semNums.add(x.semester));
       const sortedSems = Array.from(semNums).sort((a, b) => a - b);
       return sortedSems.map((s) => {
         const c = historyData.cgpa?.find((x) => x.semester === s);
@@ -506,7 +506,8 @@ export default function StudentDashboard() {
     }
 
     if (studentData && studentData.cgpa != null) {
-      const maxSem = Math.max(3, Math.min(8, Number(studentData.semester || 5)));
+      const rawSem = Number(studentData.semester || 5);
+      const maxSem = Math.max(3, Math.min(4, rawSem >= 5 ? 4 : rawSem));
       const curCgpa = Number(studentData.cgpa);
       const curScore = Number(studentData.success_score ?? (curCgpa * 10));
       return Array.from({ length: maxSem }, (_, idx) => {
