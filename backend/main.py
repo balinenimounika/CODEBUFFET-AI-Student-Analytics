@@ -51,6 +51,7 @@ app = FastAPI(
 # Allowed Origins for CORS
 ALLOWED_ORIGINS = [
     # Render production frontend
+    "https://codebuffet-ai-student-analytics-frontend.onrender.com",
     "https://ai-powered-student-analytics-frontend.onrender.com",
 
     # Local development
